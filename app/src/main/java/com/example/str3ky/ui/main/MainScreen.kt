@@ -30,9 +30,11 @@ import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -40,12 +42,16 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -76,7 +82,11 @@ import com.example.str3ky.millisecondsToMinutes
 import com.example.str3ky.ui.main.components.OrderSection
 import com.example.str3ky.ui.nav.ACHIEVEMENTS_SCREEN
 import com.example.str3ky.ui.nav.PROGRESS_SCREEN
+import com.example.str3ky.ui.add_challenge_screen.AddScreenViewModel
+import com.example.str3ky.ui.add_challenge_screen.InlineAddChallengeSheet
+import com.example.str3ky.ui.add_challenge_screen.UiEvent
 import com.example.str3ky.use_case.GoalsEvent
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -84,18 +94,22 @@ import java.util.Locale
 import com.example.str3ky.ui.achievements.AchievementViewModel
 import com.example.str3ky.ui.achievements.AchievementBanner
 import androidx.navigation.NavHostController
+import com.example.str3ky.ui.snackbar.ObserveAsEvents
+import com.example.str3ky.ui.snackbar.SnackbarController
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(
-    onNavigateToAddVoice: () -> Unit,
     navController: NavHostController,
     snackbarHostState: SnackbarHostState,
     viewModel:MainScreenViewModel = hiltViewModel()
 ) {
     val state = viewModel.state.value
+    val addViewModel: AddScreenViewModel = hiltViewModel()
     val scope = rememberCoroutineScope()
     val view = LocalView.current
+    var showInlineAddSheet by remember { mutableStateOf(false) }
+    var goalPendingDeletion by remember { mutableStateOf<Goal?>(null) }
     // Read the theme color in composable scope and reuse in SideEffect
     val primaryContainerColor = MaterialTheme.colorScheme.primaryContainer
     val backgroundColor = MaterialTheme.colorScheme.background
@@ -117,8 +131,46 @@ fun HomeScreen(
     val achievementVM: AchievementViewModel = hiltViewModel()
     val unseen by achievementVM.unseenCount.collectAsState()
 
+    LaunchedEffect(Unit) {
+        addViewModel.eventFlow.collectLatest { event ->
+            when (event) {
+                UiEvent.SaveNote -> {
+                    showInlineAddSheet = false
+                    addViewModel.resetDraft()
+                }
+                is UiEvent.ShowSnackbar -> scope.launch {
+                    addViewModel.showSnackbar()
+                }
+            }
+        }
+    }
+
+    ObserveAsEvents(flow = SnackbarController.events) { event ->
+        scope.launch {
+            val result = snackbarHostState.showSnackbar(
+                message = event.message,
+                actionLabel = event.action?.name,
+                duration = SnackbarDuration.Short
+            )
+            if (result == SnackbarResult.ActionPerformed) {
+                event.action?.action?.invoke()
+            }
+        }
+    }
+
     Scaffold(
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
+        floatingActionButton = {
+            FloatingActionButton(
+                onClick = { showInlineAddSheet = true },
+                containerColor = MaterialTheme.colorScheme.primaryContainer
+            ) {
+                Icon(
+                    painter = painterResource(id = R.drawable.add_icon),
+                    contentDescription = "Add challenge"
+                )
+            }
+        },
         topBar = {
             TopAppBar(
                 modifier = Modifier
@@ -146,14 +198,6 @@ fun HomeScreen(
                                 contentDescription = "Achievements"
                             )
                         }
-                    }
-
-                    // Add challenge
-                    IconButton(onClick = { onNavigateToAddVoice() }) {
-                        Icon(
-                            painter = painterResource(id = R.drawable.add_icon),
-                            contentDescription = "Add challenge"
-                        )
                     }
 
                     // Sort
@@ -265,10 +309,7 @@ fun HomeScreen(
                                     goal,
                                     navController,
                                     onDeleteClick = {
-                                        viewModel.onEvent(GoalsEvent.DeleteGoal(goal))
-                                        scope.launch {
-                                            viewModel.showDeleteSnackbar()
-                                        }
+                                        goalPendingDeletion = goal
                                     }
                                 )
 
@@ -277,6 +318,41 @@ fun HomeScreen(
             }
         }
     )
+
+    if (showInlineAddSheet) {
+        InlineAddChallengeSheet(
+            viewModel = addViewModel,
+            onDismissRequest = {
+                showInlineAddSheet = false
+                addViewModel.resetDraft()
+            }
+        )
+    }
+
+    if (goalPendingDeletion != null) {
+        AlertDialog(
+            onDismissRequest = { goalPendingDeletion = null },
+            title = { Text("Delete challenge?") },
+            text = { Text("This challenge will be removed. You can undo for a short time.") },
+            dismissButton = {
+                TextButton(onClick = { goalPendingDeletion = null }) {
+                    Text("Cancel")
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val selected = goalPendingDeletion
+                    if (selected != null) {
+                        viewModel.onEvent(GoalsEvent.DeleteGoal(selected))
+                        viewModel.showDeleteSnackbar()
+                    }
+                    goalPendingDeletion = null
+                }) {
+                    Text("Delete")
+                }
+            }
+        )
+    }
 
 
 }

@@ -4,6 +4,7 @@ import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.os.Build
 import android.util.Log
 import com.example.str3ky.core.alarm.AlarmReceiver
@@ -75,16 +76,20 @@ class GoalRepositoryImpl @Inject constructor(private val goalDao: GoalDao, @Appl
         }
 
         for (dayProgress in dayProgressList) {
+            if (dayProgress.completed) continue
             scheduleReminder(goal, dayProgress)
         }
     }
 
     private fun scheduleReminder(goal: Goal, dayProgress: DayProgress) {
         val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-        val intent = Intent(context, AlarmReceiver::class.java).apply {
-            putExtra(GOAL_ID_EXTRA, goal.id ?: return)
-            putExtra(PROGRESS_DATE_EXTRA, dayProgress.date)
+        val goalId = goal.id ?: return
+        val triggerAt = resolveReminderTriggerAt(goal.alarmTime ?: return, dayProgress) ?: run {
+            Log.d("GoalRepository", "Skipping past reminder for goalId=$goalId day=${dayProgress.date}")
+            return
         }
+
+        val intent = createReminderIntent(goalId, dayProgress.date)
         val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         } else {
@@ -96,33 +101,18 @@ class GoalRepositoryImpl @Inject constructor(private val goalDao: GoalDao, @Appl
             intent,
             flags
         )
-
-        val calendar = Calendar.getInstance().apply {
-            timeInMillis = dayProgress.date
-            val alarmCalendar = Calendar.getInstance().apply {
-                timeInMillis = goal.alarmTime!!
-            }
-            set(Calendar.HOUR_OF_DAY, alarmCalendar.get(Calendar.HOUR_OF_DAY))
-            set(Calendar.MINUTE, alarmCalendar.get(Calendar.MINUTE))
-            set(Calendar.SECOND, 0)
-            set(Calendar.MILLISECOND, 0)
-            if (timeInMillis < System.currentTimeMillis()) {
-                add(Calendar.DAY_OF_YEAR, 1)
-            }
-        }
-
-        Log.d("GoalRepository", "Alarm scheduled for: ${calendar.time}")
+        Log.d("GoalRepository", "Alarm scheduled for: ${Calendar.getInstance().apply { timeInMillis = triggerAt }.time}")
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
                 alarmManager.setExactAndAllowWhileIdle(
                     AlarmManager.RTC_WAKEUP,
-                    calendar.timeInMillis,
+                    triggerAt,
                     pendingIntent
                 )
             } else {
                 alarmManager.setExact(
                     AlarmManager.RTC_WAKEUP,
-                    calendar.timeInMillis,
+                    triggerAt,
                     pendingIntent
                 )
             }
@@ -134,29 +124,45 @@ class GoalRepositoryImpl @Inject constructor(private val goalDao: GoalDao, @Appl
     //remember to call this when you delete a goal or well goal is successful
     override fun cancelRemindersForGoal(goal: Goal, dayProgressList: List<DayProgress>) {
         val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-        val intent = Intent(context, AlarmReceiver::class.java)
+        val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_NO_CREATE
+        } else {
+            PendingIntent.FLAG_NO_CREATE
+        }
 
         for (dayProgress in dayProgressList) {
+            val goalId = goal.id ?: continue
             val pendingIntent = PendingIntent.getBroadcast(
                 context,
                 generatePendingIntentId(goal, dayProgress),
-                intent,
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT else PendingIntent.FLAG_UPDATE_CURRENT
+                createReminderIntent(goalId, dayProgress.date),
+                flags
             )
-            alarmManager.cancel(pendingIntent)
+            if (pendingIntent != null) {
+                alarmManager.cancel(pendingIntent)
+                pendingIntent.cancel()
+            }
         }
     }
 
     override fun cancelReminderForDayProgress(goal: Goal, dayProgress: DayProgress) {
         val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-        val intent = Intent(context, AlarmReceiver::class.java)
+        val goalId = goal.id ?: return
+        val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_NO_CREATE
+        } else {
+            PendingIntent.FLAG_NO_CREATE
+        }
         val pendingIntent = PendingIntent.getBroadcast(
             context,
             generatePendingIntentId(goal, dayProgress),
-            intent,
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT else PendingIntent.FLAG_UPDATE_CURRENT
+            createReminderIntent(goalId, dayProgress.date),
+            flags
         )
-        alarmManager.cancel(pendingIntent)
+        if (pendingIntent != null) {
+            alarmManager.cancel(pendingIntent)
+            pendingIntent.cancel()
+        }
     }
 
     private fun isActive(dayProgress: DayProgress): Boolean {
@@ -171,7 +177,7 @@ class GoalRepositoryImpl @Inject constructor(private val goalDao: GoalDao, @Appl
     }
 
     private fun generatePendingIntentId(goal: Goal, dayProgress: DayProgress): Int {
-        return (goal.id.toString() + dayProgress.date.toString()).hashCode()
+        return ("goal-${goal.id}-day-${startOfDayMillis(dayProgress.date)}").hashCode()
     }
 
     fun rescheduleAllReminders() {
@@ -183,8 +189,39 @@ class GoalRepositoryImpl @Inject constructor(private val goalDao: GoalDao, @Appl
         }
     }
 
-}
+    private fun createReminderIntent(goalId: Int, dayProgressDate: Long): Intent {
+        return Intent(context, AlarmReceiver::class.java).apply {
+            action = "com.example.str3ky.REMINDER.$goalId.$dayProgressDate"
+            data = Uri.parse("str3ky://reminder/$goalId/$dayProgressDate")
+            putExtra(GOAL_ID_EXTRA, goalId)
+            putExtra(PROGRESS_DATE_EXTRA, dayProgressDate)
+        }
+    }
 
+    private fun resolveReminderTriggerAt(alarmTime: Long, dayProgress: DayProgress): Long? {
+        val now = System.currentTimeMillis()
+        val calendar = Calendar.getInstance().apply {
+            timeInMillis = dayProgress.date
+            val alarmCalendar = Calendar.getInstance().apply { timeInMillis = alarmTime }
+            set(Calendar.HOUR_OF_DAY, alarmCalendar.get(Calendar.HOUR_OF_DAY))
+            set(Calendar.MINUTE, alarmCalendar.get(Calendar.MINUTE))
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }
+        return if (calendar.timeInMillis <= now) null else calendar.timeInMillis
+    }
+
+    private fun startOfDayMillis(millis: Long): Long {
+        val cal = Calendar.getInstance()
+        cal.timeInMillis = millis
+        cal.set(Calendar.HOUR_OF_DAY, 0)
+        cal.set(Calendar.MINUTE, 0)
+        cal.set(Calendar.SECOND, 0)
+        cal.set(Calendar.MILLISECOND, 0)
+        return cal.timeInMillis
+    }
+
+}
 
 
 

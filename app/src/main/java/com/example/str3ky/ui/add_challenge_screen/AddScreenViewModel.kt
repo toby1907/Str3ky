@@ -38,6 +38,19 @@ class AddScreenViewModel @Inject constructor(
     private val goalRepository: GoalRepositoryImpl,
     private val userRepository: UserRepositoryImpl
 ) : ViewModel() {
+    private val defaultSelectedDays = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+    private val defaultFrequency = OccurrenceSelection(
+        Occurrence.DAILY,
+        setOf(
+            DayOfWeek.MONDAY,
+            DayOfWeek.TUESDAY,
+            DayOfWeek.WEDNESDAY,
+            DayOfWeek.THURSDAY,
+            DayOfWeek.FRIDAY,
+            DayOfWeek.SATURDAY,
+            DayOfWeek.SUNDAY
+        )
+    )
 
     private var currentGoalId: Int? = null
     private var userId = mutableStateOf(0)
@@ -50,6 +63,7 @@ class AddScreenViewModel @Inject constructor(
     private val _startDate = mutableStateOf(GoalScreenState())
     private val _goalState = mutableStateOf(GoalState())
     private val _goalColor = mutableIntStateOf(Goal.goalColors.random().toArgb())
+    private var initialDraftColor: Int = _goalColor.intValue
 
     private val _goalCompleted = mutableStateOf(false)
 
@@ -57,8 +71,7 @@ class AddScreenViewModel @Inject constructor(
 
     private val _progress = mutableStateOf(emptyList<DayProgress>())
     private val _noOfDays = mutableStateOf(GoalScreenState())
-    private val _selectedDays =
-        mutableStateOf(listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"))
+    private val _selectedDays = mutableStateOf(defaultSelectedDays)
     private  val _description = mutableStateOf(GoalScreenState())
 
 
@@ -366,10 +379,35 @@ class AddScreenViewModel @Inject constructor(
         }
     }
 
+    fun hasUnsavedDraft(): Boolean {
+        val hasTitle = goalName.value.goalName.isNotBlank()
+        val hasDescription = description.value.description.isNotBlank()
+        val hasReminder = alarmTime.value.alarmTime != null
+        val hasCustomFrequency = frequency.value.frequency != defaultFrequency
+        val hasCustomFocus = focusTime.value.focusTime != 0L
+        val hasCustomDays = noOfDays.value.noOfDays != 30
+        val hasCustomColor = goalColor.value != initialDraftColor
+        return hasTitle || hasDescription || hasReminder || hasCustomFrequency || hasCustomFocus || hasCustomDays || hasCustomColor
+    }
+
+    fun resetDraft() {
+        currentGoalId = null
+        _goalName.value = _goalName.value.copy(goalName = "")
+        _description.value = _description.value.copy(description = "")
+        _frequency.value = _frequency.value.copy(frequency = defaultFrequency)
+        _selectedDays.value = defaultSelectedDays
+        _focusTime.value = _focusTime.value.copy(focusTime = 0L)
+        _alarmTime.value = _alarmTime.value.copy(alarmTime = null)
+        _noOfDays.value = _noOfDays.value.copy(noOfDays = 30)
+        _durationInfo.value = _durationInfo.value.copy(durationInfo = GoalScreenState().durationInfo)
+        _startDate.value = _startDate.value.copy(startDate = System.currentTimeMillis())
+        _goalColor.intValue = Goal.goalColors.random().toArgb()
+        initialDraftColor = _goalColor.intValue
+        _goalCompleted.value = false
+    }
+
 
 }
-
-
 
 
 

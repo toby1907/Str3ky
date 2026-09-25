@@ -59,10 +59,6 @@ fun MyAppNavHost(
 
         composable(MAIN_SCREEN) {
             HomeScreen(
-                onNavigateToAddVoice = {
-                    appState.navigate(ADD_CHALLENGE_SCREEN)
-                },
-
                 navController = appState.navController,
                 snackbarHostState = snackbarHostState
             )

@@ -588,11 +588,20 @@ class CountdownTimerManager @Inject constructor(
                 }
             }
 
-            // Cancel any scheduled reminders for completed days
-            val lastDayProgress = finalProgress.lastOrNull()
-            if (lastDayProgress?.completed == true) {
-                _goalState.value.goal?.let { goal ->
-                    goalRepository.cancelReminderForDayProgress(goal, lastDayProgress)
+            // Cancel reminder for today's completed entry, and stop all remaining reminders if
+            // the challenge is effectively closed (completed or expired).
+            _goalState.value.goal?.let { goal ->
+                if (isCompletedNow && todaysProgress != null) {
+                    goalRepository.cancelReminderForDayProgress(goal, todaysProgress)
+                }
+
+                val hasAnyIncompleteRemaining = finalProgress.any { !it.completed }
+                val hasAnyFutureOrTodayIncomplete = finalProgress.any {
+                    !it.completed && startOfDayMillis(it.date) >= todayKey
+                }
+                val challengeClosed = !hasAnyIncompleteRemaining || !hasAnyFutureOrTodayIncomplete
+                if (challengeClosed) {
+                    goalRepository.cancelRemindersForGoal(goal, finalProgress)
                 }
             }
 
@@ -702,7 +711,6 @@ sealed class TimerState {
     object Paused : TimerState()
     object Finished : TimerState()
 }
-
 
 
 

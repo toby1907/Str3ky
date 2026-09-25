@@ -144,14 +144,14 @@ val status = dataStore.checkFirstEntryStatus()
       viewModelScope.launch {
           SnackbarController.sendEvent(
               event = SnackbarEvent(
-                  message = "Your Goal is deleted",
+                  message = "Challenge deleted",
                     action = SnackbarAction(
                         name = "Undo",
                         action = {
                             onEvent(GoalsEvent.RestoreNote)
                             SnackbarController.sendEvent(
                                 event = SnackbarEvent(
-                                    message = "Goal restored"
+                                    message = "Challenge restored"
                                 )
                             )
                         }
@@ -163,7 +163,6 @@ val status = dataStore.checkFirstEntryStatus()
   }
 
 }
-
 
 
 
