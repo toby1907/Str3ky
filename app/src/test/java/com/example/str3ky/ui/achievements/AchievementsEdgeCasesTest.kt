@@ -1,7 +1,9 @@
 package com.example.str3ky.ui.achievements
 
 import com.example.str3ky.data.User
+import com.example.str3ky.data.Achievement
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -39,8 +41,29 @@ class AchievementsEdgeCasesTest {
         // Time-based achievements may unlock, but BEGINNER_STREAK should not appear as newly unlocked
         assertFalse("BEGINNER_STREAK should not be considered newly unlocked", newlyUnlocked.any { it.name == Achievements.BEGINNER_STREAK.name })
     }
-}
 
+    @Test
+    fun `getUpdatedAchievements preserves seen state for legacy name-only entries`() {
+        val legacyUnlocked = Achievement(
+            name = Achievements.TIME_TRAVELER.name,
+            chanceInPercent = 100,
+            iconKey = Achievements.TIME_TRAVELER.iconKey,
+            isUnlocked = true,
+            isSeen = true
+        )
+        val user = User(
+            id = 2,
+            totalHoursSpent = 20.0,
+            achievementsUnlocked = listOf(legacyUnlocked),
+            longestStreak = 0
+        )
+
+        val updated = getUpdatedAchievements(user)
+        val traveler = updated.first { it.name == Achievements.TIME_TRAVELER.name }
+        assertTrue(traveler.isUnlocked)
+        assertEquals(true, traveler.isSeen)
+    }
+}
 
 
 

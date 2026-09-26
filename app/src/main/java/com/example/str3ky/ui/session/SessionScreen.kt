@@ -297,7 +297,6 @@ fun SessionScreen(
                         )
                     }
                 }
-
             )
         },
         content = {
@@ -306,7 +305,7 @@ fun SessionScreen(
                     .fillMaxSize()
                     .background(screenBackground)
                     .padding(it),
-                verticalArrangement = Arrangement.Centerfor prod,
+                verticalArrangement = Arrangement.Center,
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Timer(
@@ -315,8 +314,6 @@ fun SessionScreen(
                     timerState = timerState
                 )
             }
-
-
         }
     )
 }

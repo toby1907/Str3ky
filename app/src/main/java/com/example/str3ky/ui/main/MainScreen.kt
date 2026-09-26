@@ -79,6 +79,7 @@ import com.example.str3ky.R
 import com.example.str3ky.data.Goal
 import com.example.str3ky.data.Occurrence
 import com.example.str3ky.millisecondsToMinutes
+import com.example.str3ky.ui.main.components.EmptyChallengesState
 import com.example.str3ky.ui.main.components.OrderSection
 import com.example.str3ky.ui.nav.ACHIEVEMENTS_SCREEN
 import com.example.str3ky.ui.nav.PROGRESS_SCREEN
@@ -298,13 +299,16 @@ fun HomeScreen(
                         }
                     )
                 }
-                LazyColumn(
-                    modifier = Modifier.padding(vertical = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                    content = {
-                        items(state.goals) { goal ->
-
-
+                if (state.goals.isEmpty()) {
+                    EmptyChallengesState(
+                        onAddClick = { showInlineAddSheet = true }
+                    )
+                } else {
+                    LazyColumn(
+                        modifier = Modifier.padding(vertical = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        content = {
+                            items(state.goals) { goal ->
                                 ChallengListItem(
                                     goal,
                                     navController,
@@ -312,9 +316,9 @@ fun HomeScreen(
                                         goalPendingDeletion = goal
                                     }
                                 )
-
-                        }
-                    })
+                            }
+                        })
+                }
             }
         }
     )

@@ -2,13 +2,13 @@
 
 package com.example.str3ky.ui.achievements
 
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.str3ky.data.Achievement
 import com.example.str3ky.data.CountdownTimerManager
 import com.example.str3ky.data.User
 import com.example.str3ky.repository.UserRepository
-import com.example.str3ky.ui.achievements.getUpdatedAchievements
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -37,11 +37,9 @@ class AchievementViewModel @Inject constructor(
     init {
         viewModelScope.launch {
             countdownTimerManager.unlockedAchievementsEvent.collect { list ->
-                // Append to recent unlocked for the banner and increase unseen counter
-                _recentUnlocked.value = list
-                if (list.isNotEmpty()) {
-                    _unseenCount.value = _unseenCount.value + list.size
-                }
+                if (list.isEmpty()) return@collect
+                _recentUnlocked.value = (_recentUnlocked.value + list)
+                    .distinctBy { achievementIdentity(it) }
             }
         }
 
@@ -51,9 +49,14 @@ class AchievementViewModel @Inject constructor(
                 val u = users.firstOrNull()
                 _user.value = u
                 if (u != null) {
-                    _achievements.value = getUpdatedAchievements(u)
+                    val updated = getUpdatedAchievements(u)
+                    _achievements.value = updated
+                    _unseenCount.value = updated.count { it.isUnlocked && !it.isSeen }
+                    _recentUnlocked.value = updated.filter { it.isUnlocked && !it.isSeen }
                 } else {
                     _achievements.value = emptyList()
+                    _unseenCount.value = 0
+                    _recentUnlocked.value = emptyList()
                 }
             }
         }
@@ -78,7 +81,7 @@ class AchievementViewModel @Inject constructor(
                     updated
                 }
             } catch (e: Exception) {
-                // Best-effort; keep UI state cleared even if persistence fails
+                Log.e("AchievementVM", "markAllSeen failed: ${e.message}", e)
             }
         }
     }
@@ -89,19 +92,16 @@ class AchievementViewModel @Inject constructor(
             try {
                 userRepository.updateUserAtomically { current ->
                     val updatedList = current.achievementsUnlocked.map {
-                        if (it.name == name) it.copy(isSeen = true) else it
+                        if (it.name == name || achievementIdentity(it) == name) it.copy(isSeen = true) else it
                     }
                     current.copy(achievementsUnlocked = updatedList)
                 }
-                // reduce unseen count if present
-                _unseenCount.value = (_unseenCount.value - 1).coerceAtLeast(0)
             } catch (e: Exception) {
-                // ignore failures
+                Log.e("AchievementVM", "markAchievementSeen failed for '$name': ${e.message}", e)
             }
         }
     }
 }
-
 
 
 

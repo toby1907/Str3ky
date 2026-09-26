@@ -153,7 +153,10 @@ fun AchievementScreen(navController: NavHostController, viewModel: AchievementVi
             RewardsDialog(
                 onDismissRequest = { showDialog = false },
                 onConfirmation = {
-                    viewModel.markAchievementSeen(selectedAchievement!!.name)
+                    val selected = selectedAchievement!!
+                    viewModel.markAchievementSeen(
+                        selected.achievementId.ifBlank { selected.name }
+                    )
                     showDialog = false
                 },
                 dialogTitle = selectedAchievement!!.name,
@@ -338,7 +341,9 @@ fun AchievementScreenContent(
                         items(locked.size) { idx ->
                             val a = locked[idx]
                             // Map to a canonical achievement to compute thresholds/progress
-                            val original = Achievements.allAchievements.firstOrNull { it.name == a.name }
+                            val original = Achievements.allAchievements.firstOrNull {
+                                achievementIdentity(it) == achievementIdentity(a) || it.name == a.name
+                            }
 
                             val progress = when {
                                 original?.hoursRemaining != null -> {

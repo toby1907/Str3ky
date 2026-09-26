@@ -92,6 +92,7 @@ data class User(
     }
 }
 data class Achievement(
+    val achievementId: String = "",
     val name: String,
     val chanceInPercent: Int,
     val iconKey: IconKey,
@@ -130,7 +131,6 @@ data class CombinedData(
 enum class TimerActions{
     START,STOP,PAUSE,CANCEL,COMPLETED
 }
-
 
 
 

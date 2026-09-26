@@ -1,70 +1,134 @@
 package com.example.str3ky.ui.achievements
 
+import com.example.str3ky.R
 import com.example.str3ky.data.Achievement
 import com.example.str3ky.data.User
-import com.example.str3ky.ui.achievements.Achievements.BEGINNER_STREAK
-import com.example.str3ky.ui.achievements.Achievements.MASTER_STREAK
-import com.example.str3ky.ui.achievements.Achievements.NOVICE_STREAK
-import com.example.str3ky.ui.achievements.Achievements.TIME_LORD
-import com.example.str3ky.ui.achievements.Achievements.TIME_MASTER
-import com.example.str3ky.ui.achievements.Achievements.TIME_TRAVELER
 import com.florianwalther.incentivetimer.core.ui.IconKey
-import com.example.str3ky.R
+
+data class AchievementDefinition(
+    val id: String,
+    val name: String,
+    val chanceInPercent: Int = 100,
+    val iconKey: IconKey,
+    val streakThresholdDays: Int? = null,
+    val hoursThreshold: Int? = null,
+    val description: String = "",
+    val badgeDrawableRes: Int? = null
+) {
+    fun toAchievement(
+        isUnlocked: Boolean,
+        isSeen: Boolean,
+        daysRemaining: Int? = null,
+        hoursRemaining: Int? = null
+    ): Achievement {
+        return Achievement(
+            achievementId = id,
+            name = name,
+            chanceInPercent = chanceInPercent,
+            iconKey = iconKey,
+            isUnlocked = isUnlocked,
+            isSeen = isSeen,
+            daysRemaining = daysRemaining,
+            hoursRemaining = hoursRemaining,
+            description = description,
+            badgeDrawableRes = badgeDrawableRes
+        )
+    }
+}
+
+fun achievementIdentity(achievement: Achievement): String {
+    val fallbackName = achievement.name.ifBlank { "" }
+    return achievement.achievementId?.ifBlank { fallbackName } ?: fallbackName
+}
 
 object Achievements {
-    val BEGINNER_STREAK = Achievement(
+    val BEGINNER_STREAK_DEF = AchievementDefinition(
+        id = "beginner-streak",
         name = "Beginner Streak",
-        chanceInPercent = 100,
         iconKey = IconKey.STAR,
-        daysRemaining = 3, // Initial days remaining
+        streakThresholdDays = 3,
         description = "Completed a 3-day streak — nice start! Keep the momentum going to earn bigger streak badges.",
-        // use bronze medal for beginner
         badgeDrawableRes = R.drawable.medal_bronze
     )
-    val NOVICE_STREAK = Achievement(
+    val NOVICE_STREAK_DEF = AchievementDefinition(
+        id = "novice-streak",
         name = "Novice Streak",
-        chanceInPercent = 100,
         iconKey = IconKey.TV,
-        daysRemaining = 7, // Initial days remaining
+        streakThresholdDays = 7,
         description = "A full week of focused sessions — great dedication. Aim for longer streaks to unlock the Master badge.",
-        // use silver medal for novice
         badgeDrawableRes = R.drawable.medal_silver
     )
-    val MASTER_STREAK = Achievement(
+    val MASTER_STREAK_DEF = AchievementDefinition(
+        id = "master-streak",
         name = "Master Streak",
-        chanceInPercent = 100,
         iconKey = IconKey.PETS,
-        daysRemaining = 30, // Initial days remaining
+        streakThresholdDays = 30,
         description = "30-day streak achieved! You're building a strong habit — outstanding work.",
-        // use gold medal for master
         badgeDrawableRes = R.drawable.medal_gold
     )
-    val TIME_TRAVELER = Achievement(
+    val TIME_TRAVELER_DEF = AchievementDefinition(
+        id = "time-traveler",
         name = "Time Traveler",
-        chanceInPercent = 100,
         iconKey = IconKey.GROUP,
-        hoursRemaining = 10, // Initial hours remaining
+        hoursThreshold = 10,
         description = "Accumulated 10 hours of focus time. Small wins add up — keep going.",
-        // small trophy/star for time traveler
         badgeDrawableRes = R.drawable.trophy_star
     )
-    val TIME_MASTER = Achievement(
+    val TIME_MASTER_DEF = AchievementDefinition(
+        id = "time-master",
         name = "Time Master",
-        chanceInPercent = 100,
         iconKey = IconKey.CAKE,
-        hoursRemaining = 50, // Initial hours remaining
+        hoursThreshold = 50,
         description = "50 hours of focused work — you're mastering your time. Great achievement.",
-        // cup trophy for time master
         badgeDrawableRes = R.drawable.trophy_cup
     )
-    val TIME_LORD = Achievement(
+    val TIME_LORD_DEF = AchievementDefinition(
+        id = "time-lord",
         name = "Time Lord",
-        chanceInPercent = 100,
         iconKey = IconKey.BEVERAGE,
-        hoursRemaining = 100, // Initial hours remaining
+        hoursThreshold = 100,
         description = "100 hours of focus completed — impressive dedication and consistency.",
-        // special award graphic for the top-tier time lord
         badgeDrawableRes = R.drawable.award_6
+    )
+
+    val allDefinitions = listOf(
+        BEGINNER_STREAK_DEF,
+        NOVICE_STREAK_DEF,
+        MASTER_STREAK_DEF,
+        TIME_TRAVELER_DEF,
+        TIME_MASTER_DEF,
+        TIME_LORD_DEF
+    )
+
+    val BEGINNER_STREAK = BEGINNER_STREAK_DEF.toAchievement(
+        isUnlocked = false,
+        isSeen = false,
+        daysRemaining = BEGINNER_STREAK_DEF.streakThresholdDays
+    )
+    val NOVICE_STREAK = NOVICE_STREAK_DEF.toAchievement(
+        isUnlocked = false,
+        isSeen = false,
+        daysRemaining = NOVICE_STREAK_DEF.streakThresholdDays
+    )
+    val MASTER_STREAK = MASTER_STREAK_DEF.toAchievement(
+        isUnlocked = false,
+        isSeen = false,
+        daysRemaining = MASTER_STREAK_DEF.streakThresholdDays
+    )
+    val TIME_TRAVELER = TIME_TRAVELER_DEF.toAchievement(
+        isUnlocked = false,
+        isSeen = false,
+        hoursRemaining = TIME_TRAVELER_DEF.hoursThreshold
+    )
+    val TIME_MASTER = TIME_MASTER_DEF.toAchievement(
+        isUnlocked = false,
+        isSeen = false,
+        hoursRemaining = TIME_MASTER_DEF.hoursThreshold
+    )
+    val TIME_LORD = TIME_LORD_DEF.toAchievement(
+        isUnlocked = false,
+        isSeen = false,
+        hoursRemaining = TIME_LORD_DEF.hoursThreshold
     )
 
     val allAchievements = listOf(
@@ -77,112 +141,73 @@ object Achievements {
     )
 }
 
-fun checkAchievements(user: User): List<Achievement> {
-    val unlockedAchievements = mutableListOf<Achievement>()
-    val currentAchievements = user.achievementsUnlocked.toMutableList()
-    val updatedAchievements = mutableListOf<Achievement>()
+private fun findDefinition(achievement: Achievement): AchievementDefinition? {
+    val id = achievementIdentity(achievement)
+    return Achievements.allDefinitions.firstOrNull {
+        it.id == id || it.name == achievement.name
+    }
+}
 
-    // Streak-Based Achievements
-    val beginnerStreak = calculateStreakAchievementProgress(user, BEGINNER_STREAK)
-    val noviceStreak = calculateStreakAchievementProgress(user, NOVICE_STREAK)
-    val masterStreak = calculateStreakAchievementProgress(user, MASTER_STREAK)
+private fun streakThresholdFor(achievement: Achievement): Int {
+    return findDefinition(achievement)?.streakThresholdDays ?: achievement.daysRemaining ?: 0
+}
 
-    if (user.longestStreak >= 3 && !currentAchievements.contains(BEGINNER_STREAK)) {
-        unlockedAchievements.add(beginnerStreak.copy(isUnlocked = true))
-    }
-    if (user.longestStreak >= 7 && !currentAchievements.contains(NOVICE_STREAK)) {
-        unlockedAchievements.add(noviceStreak.copy(isUnlocked = true))
-    }
-    if (user.longestStreak >= 30 && !currentAchievements.contains(MASTER_STREAK)) {
-        unlockedAchievements.add(masterStreak.copy(isUnlocked = true))
-    }
-
-    // Hours-Based Achievements
-    val timeTraveler = calculateTimeAchievementProgress(user, TIME_TRAVELER)
-    val timeMaster = calculateTimeAchievementProgress(user, TIME_MASTER)
-    val timeLord = calculateTimeAchievementProgress(user, TIME_LORD)
-
-    if (user.totalHoursSpent >= 10 && !currentAchievements.contains(TIME_TRAVELER)) {
-        unlockedAchievements.add(timeTraveler.copy(isUnlocked = true))
-    }
-    if (user.totalHoursSpent >= 50 && !currentAchievements.contains(TIME_MASTER)) {
-        unlockedAchievements.add(timeMaster.copy(isUnlocked = true))
-    }
-    if (user.totalHoursSpent >= 100 && !currentAchievements.contains(TIME_LORD)) {
-        unlockedAchievements.add(timeLord.copy(isUnlocked = true))
-    }
-    updatedAchievements.add(beginnerStreak)
-    updatedAchievements.add(noviceStreak)
-    updatedAchievements.add(masterStreak)
-    updatedAchievements.add(timeTraveler)
-    updatedAchievements.add(timeMaster)
-    updatedAchievements.add(timeLord)
-
-    return unlockedAchievements + updatedAchievements
+private fun hoursThresholdFor(achievement: Achievement): Int {
+    return findDefinition(achievement)?.hoursThreshold ?: achievement.hoursRemaining ?: 0
 }
 
 fun calculateStreakAchievementProgress(user: User, achievement: Achievement): Achievement {
-    val daysNeeded = achievement.daysRemaining ?: 0
-    val daysRemaining = (daysNeeded - user.longestStreak).coerceAtLeast(0)
+    val threshold = streakThresholdFor(achievement)
+    val daysRemaining = (threshold - user.longestStreak).coerceAtLeast(0)
     return achievement.copy(daysRemaining = daysRemaining)
 }
 
 fun calculateTimeAchievementProgress(user: User, achievement: Achievement): Achievement {
-    val hoursNeeded = achievement.hoursRemaining ?: 0
-    val hoursRemaining = (hoursNeeded - user.totalHoursSpent).coerceAtLeast(0.0)
+    val threshold = hoursThresholdFor(achievement)
+    val hoursRemaining = (threshold - user.totalHoursSpent).coerceAtLeast(0.0)
     return achievement.copy(hoursRemaining = hoursRemaining.toInt())
 }
+
 fun getUpdatedAchievements(user: User): List<Achievement> {
-    val updatedAchievements = mutableListOf<Achievement>()
+    val seenByIdentity = user.achievementsUnlocked.associate { achievementIdentity(it) to it.isSeen }
+    val seenByName = user.achievementsUnlocked.associate { it.name to it.isSeen }
+    val unlockedByIdentity = user.achievementsUnlocked.map { achievementIdentity(it) }.toSet()
+    val unlockedByName = user.achievementsUnlocked.map { it.name }.toSet()
 
-    // Map existing unlocked achievements by name to preserve isSeen flag
-    val seenMap = user.achievementsUnlocked.associateBy({ it.name }, { it.isSeen })
-
-    for (achievement in Achievements.allAchievements) {
-        val updatedAchievement = when {
-            achievement.daysRemaining != null -> {
-                val progress = calculateStreakAchievementProgress(user, achievement)
-                val isUnlocked = user.longestStreak >= achievement.daysRemaining
-                progress.copy(isUnlocked = isUnlocked, isSeen = seenMap[achievement.name] ?: false)
-            }
-            achievement.hoursRemaining != null -> {
-                val progress = calculateTimeAchievementProgress(user, achievement)
-                val isUnlocked = user.totalHoursSpent >= achievement.hoursRemaining
-                progress.copy(isUnlocked = isUnlocked, isSeen = seenMap[achievement.name] ?: false)
-            }
-            else -> achievement.copy(isSeen = seenMap[achievement.name] ?: false) // Should not happen
+    return Achievements.allDefinitions.map { definition ->
+        val thresholdDays = definition.streakThresholdDays
+        val thresholdHours = definition.hoursThreshold
+        val isUnlocked = when {
+            thresholdDays != null -> user.longestStreak >= thresholdDays
+            thresholdHours != null -> user.totalHoursSpent >= thresholdHours
+            else -> false
         }
-        updatedAchievements.add(updatedAchievement)
+        val identity = definition.id
+        definition.toAchievement(
+            isUnlocked = isUnlocked || unlockedByIdentity.contains(identity) || unlockedByName.contains(definition.name),
+            isSeen = seenByIdentity[identity] ?: seenByName[definition.name] ?: false,
+            daysRemaining = thresholdDays?.let { (it - user.longestStreak).coerceAtLeast(0) },
+            hoursRemaining = thresholdHours?.let { (it - user.totalHoursSpent).toInt().coerceAtLeast(0) }
+        )
     }
-
-    return updatedAchievements
 }
 
 fun getNewlyUnlockedAchievements(user: User): List<Achievement> {
-    val currentNames = user.achievementsUnlocked.map { it.name }.toSet()
-    val newlyUnlocked = mutableListOf<Achievement>()
+    val currentKeys = user.achievementsUnlocked.map { achievementIdentity(it) }.toSet()
 
-    // Streak based
-    if (user.longestStreak >= (BEGINNER_STREAK.daysRemaining ?: Int.MAX_VALUE) && !currentNames.contains(BEGINNER_STREAK.name)) {
-        newlyUnlocked.add(BEGINNER_STREAK.copy(isUnlocked = true))
+    return Achievements.allDefinitions.filter { definition ->
+        val met = when {
+            definition.streakThresholdDays != null -> user.longestStreak >= definition.streakThresholdDays
+            definition.hoursThreshold != null -> user.totalHoursSpent >= definition.hoursThreshold
+            else -> false
+        }
+        met && !currentKeys.contains(definition.id) && !currentKeys.contains(definition.name)
+    }.map { definition ->
+        definition.toAchievement(
+            isUnlocked = true,
+            isSeen = false,
+            daysRemaining = definition.streakThresholdDays?.let { (it - user.longestStreak).coerceAtLeast(0) },
+            hoursRemaining = definition.hoursThreshold?.let { (it - user.totalHoursSpent).toInt().coerceAtLeast(0) }
+        )
     }
-    if (user.longestStreak >= (NOVICE_STREAK.daysRemaining ?: Int.MAX_VALUE) && !currentNames.contains(NOVICE_STREAK.name)) {
-        newlyUnlocked.add(NOVICE_STREAK.copy(isUnlocked = true))
-    }
-    if (user.longestStreak >= (MASTER_STREAK.daysRemaining ?: Int.MAX_VALUE) && !currentNames.contains(MASTER_STREAK.name)) {
-        newlyUnlocked.add(MASTER_STREAK.copy(isUnlocked = true))
-    }
-
-    // Hours based
-    if (user.totalHoursSpent >= (TIME_TRAVELER.hoursRemaining?.toDouble() ?: Double.MAX_VALUE) && !currentNames.contains(TIME_TRAVELER.name)) {
-        newlyUnlocked.add(TIME_TRAVELER.copy(isUnlocked = true))
-    }
-    if (user.totalHoursSpent >= (TIME_MASTER.hoursRemaining?.toDouble() ?: Double.MAX_VALUE) && !currentNames.contains(TIME_MASTER.name)) {
-        newlyUnlocked.add(TIME_MASTER.copy(isUnlocked = true))
-    }
-    if (user.totalHoursSpent >= (TIME_LORD.hoursRemaining?.toDouble() ?: Double.MAX_VALUE) && !currentNames.contains(TIME_LORD.name)) {
-        newlyUnlocked.add(TIME_LORD.copy(isUnlocked = true))
-    }
-
-    return newlyUnlocked
 }

@@ -4,22 +4,8 @@
     <selectionStates>
       <SelectionState runConfigName="app">
         <option name="selectionMode" value="DROPDOWN" />
+        <DialogSelection />
       </SelectionState>
     </selectionStates>
   </component>
 </project>
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
