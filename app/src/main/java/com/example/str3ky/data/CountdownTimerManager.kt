@@ -259,8 +259,9 @@ class CountdownTimerManager @Inject constructor(
                     }
                 }
 
-                // Cancel countdown and mark not in progress BEFORE invoking next phase to avoid races
-                cancelCountdown()
+                // Cancel only the underlying CountDownTimer and mark not-in-progress, but keep
+                // TimerService alive so completion handling can post the final notification.
+                cancelCountdown(stopService = false)
 
                 // Only attempt to start the next phase if we are not already in COMPLETED
                 if (currentphase.value != Phase.COMPLETED) {
@@ -430,8 +431,10 @@ class CountdownTimerManager @Inject constructor(
 
     // Removed duplicate parameterless resumeCountdown() overload to avoid ambiguity/conflicts
 
-    fun cancelCountdown() {
-        timerServiceAdapter.stopTimerService()
+    fun cancelCountdown(stopService: Boolean = true) {
+        if (stopService) {
+            timerServiceAdapter.stopTimerService()
+        }
         countDownTimer?.cancel()
         countDownTimer = null
         isSessionInProgressFlow.value = false
@@ -711,7 +714,6 @@ sealed class TimerState {
     object Paused : TimerState()
     object Finished : TimerState()
 }
-
 
 
 

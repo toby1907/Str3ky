@@ -11,6 +11,8 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,6 +29,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.EmojiEvents
+import androidx.compose.material.icons.outlined.Archive
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
@@ -50,6 +53,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxValue
+import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -89,6 +95,7 @@ import com.example.str3ky.ui.add_challenge_screen.UiEvent
 import com.example.str3ky.use_case.GoalsEvent
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -97,6 +104,7 @@ import com.example.str3ky.ui.achievements.AchievementBanner
 import androidx.navigation.NavHostController
 import com.example.str3ky.ui.snackbar.ObserveAsEvents
 import com.example.str3ky.ui.snackbar.SnackbarController
+import com.example.str3ky.ui.snackbar.SnackbarEvent
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -312,6 +320,17 @@ fun HomeScreen(
                                 ChallengListItem(
                                     goal,
                                     navController,
+                                    onEditClick = {
+                                        addViewModel.beginEdit(goal)
+                                        showInlineAddSheet = true
+                                    },
+                                    onArchiveSwipe = {
+                                        scope.launch {
+                                            SnackbarController.sendEvent(
+                                                SnackbarEvent(message = "Archive is coming soon.")
+                                            )
+                                        }
+                                    },
                                     onDeleteClick = {
                                         goalPendingDeletion = goal
                                     }
@@ -363,17 +382,88 @@ fun HomeScreen(
 
 
 @Composable
-fun ChallengListItem(item: Goal, navController: NavHostController, onDeleteClick: () -> Unit) {
+@OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
+fun ChallengListItem(
+    item: Goal,
+    navController: NavHostController,
+    onEditClick: () -> Unit,
+    onArchiveSwipe: () -> Unit,
+    onDeleteClick: () -> Unit
+) {
+    var actionsVisible by remember(item.id) { mutableStateOf(false) }
+    val dismissState = rememberSwipeToDismissBoxState(
+        confirmValueChange = { target ->
+            when (target) {
+                SwipeToDismissBoxValue.StartToEnd -> {
+                    onArchiveSwipe()
+                    false
+                }
+                SwipeToDismissBoxValue.EndToStart -> {
+                    actionsVisible = true
+                    false
+                }
+                SwipeToDismissBoxValue.Settled -> true
+            }
+        }
+    )
+    LaunchedEffect(actionsVisible) {
+        if (actionsVisible) {
+            delay(3000)
+            actionsVisible = false
+        }
+    }
     val formatter = SimpleDateFormat("hh:mm a", Locale.getDefault())
  Column (verticalArrangement = Arrangement.spacedBy(4.dp),
-     horizontalAlignment = Alignment.CenterHorizontally)   {
+     horizontalAlignment = Alignment.CenterHorizontally) {
+        SwipeToDismissBox(
+            state = dismissState,
+            backgroundContent = {
+                Row(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = when (dismissState.dismissDirection) {
+                        SwipeToDismissBoxValue.StartToEnd -> Arrangement.Start
+                        SwipeToDismissBoxValue.EndToStart -> Arrangement.End
+                        SwipeToDismissBoxValue.Settled, null -> Arrangement.End
+                    }
+                ) {
+                    when (dismissState.dismissDirection) {
+                        SwipeToDismissBoxValue.StartToEnd -> {
+                            Icon(
+                                imageVector = Icons.Outlined.Archive,
+                                contentDescription = "Archive challenge"
+                            )
+                        }
+                        SwipeToDismissBoxValue.EndToStart -> {
+                            Row {
+                                IconButton(onClick = onEditClick) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Edit,
+                                        contentDescription = "Edit challenge"
+                                    )
+                                }
+                                IconButton(onClick = onDeleteClick) {
+                                    Icon(
+                                        imageVector = Icons.Default.Delete,
+                                        contentDescription = "Delete challenge"
+                                    )
+                                }
+                            }
+                        }
+                        SwipeToDismissBoxValue.Settled, null -> Unit
+                    }
+                }
+            }
+        ) {
         ListItem(
-            modifier = Modifier.clickable {
-
-                navController.navigate(PROGRESS_SCREEN + "?goalId=${item.id}")
-
-
-            },
+            modifier = Modifier.combinedClickable(
+                onClick = {
+                    navController.navigate(PROGRESS_SCREEN + "?goalId=${item.id}")
+                },
+                onLongClick = { actionsVisible = !actionsVisible }
+            ),
             headlineContent = {
                 Text(
                     text = item.title,
@@ -413,16 +503,17 @@ fun ChallengListItem(item: Goal, navController: NavHostController, onDeleteClick
                             horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.Start),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-
-                            Icon(
-                                painter = painterResource(id = R.drawable.arrow_up_circle_icon),
-                                contentDescription = ""
-                            )
-                            Text(
-                                text = millisecondsToMinutes(item.focusSet).toString() + " mins",
-                                style = TextStyle(fontSize = 8.sp),
-                                color = MaterialTheme.colorScheme.onPrimary
-                            )
+                            if (item.focusSet > 0L) {
+                                Icon(
+                                    painter = painterResource(id = R.drawable.arrow_up_circle_icon),
+                                    contentDescription = ""
+                                )
+                                Text(
+                                    text = millisecondsToMinutes(item.focusSet).toString() + " mins",
+                                    style = TextStyle(fontSize = 8.sp),
+                                    color = MaterialTheme.colorScheme.onPrimary
+                                )
+                            }
                         }
                         Row(
                             horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.Start),
@@ -448,19 +539,18 @@ fun ChallengListItem(item: Goal, navController: NavHostController, onDeleteClick
                             horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.Start),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(
-                                painter = painterResource(id = R.drawable.alert_icon),
-                                contentDescription = ""
-                            )
-
-                            Text(
-                                text = if (item.alarmTime != null) {
-                                    val selectedDate = Date(item.alarmTime)
-                                    formatter.format(selectedDate)
-                                } else "Not Set",
-                                style = TextStyle(fontSize = 8.sp),
-                                color = MaterialTheme.colorScheme.onPrimary
-                            )
+                            if (item.alarmTime != null) {
+                                Icon(
+                                    painter = painterResource(id = R.drawable.alert_icon),
+                                    contentDescription = ""
+                                )
+                                val selectedDate = Date(item.alarmTime)
+                                Text(
+                                    text = formatter.format(selectedDate),
+                                    style = TextStyle(fontSize = 8.sp),
+                                    color = MaterialTheme.colorScheme.onPrimary
+                                )
+                            }
                         }
                     }
 
@@ -482,14 +572,25 @@ fun ChallengListItem(item: Goal, navController: NavHostController, onDeleteClick
                 containerColor = Color.Transparent
             ),
             trailingContent = {
-                IconButton(onClick = onDeleteClick) {
-                    Icon(
-                        imageVector = Icons.Default.Delete,
-                        contentDescription = ""
-                    )
+                if (actionsVisible) {
+                    Row {
+                        IconButton(onClick = onEditClick) {
+                            Icon(
+                                imageVector = Icons.Outlined.Edit,
+                                contentDescription = "Edit challenge"
+                            )
+                        }
+                        IconButton(onClick = onDeleteClick) {
+                            Icon(
+                                imageVector = Icons.Default.Delete,
+                                contentDescription = "Delete challenge"
+                            )
+                        }
+                    }
                 }
             }
         )
+        }
      HorizontalDivider(color = MaterialTheme.colorScheme.onSurface, thickness = 0.25.dp)
     }
 }

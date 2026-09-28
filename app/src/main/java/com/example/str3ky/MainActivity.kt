@@ -72,6 +72,7 @@ import android.os.Looper
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.collectLatest
 import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.core.view.WindowCompat
@@ -298,6 +299,16 @@ class MainActivity : ComponentActivity() {
                                      // No manual PiP button: PiP is entered automatically when the user leaves the app
                                      // (onUserLeaveHint/onPause/onWindowFocusChanged handle automatic PiP entry).
                                   }
+                              }
+                         }
+
+                         // Re-register reminders on app launch to recover from OEM process kills, app updates,
+                         // or previously missed schedule operations. PendingIntent identities keep this idempotent.
+                         lifecycleScope.launch(Dispatchers.IO) {
+                              try {
+                                  goalRepository.rescheduleAllReminders()
+                              } catch (e: Exception) {
+                                  Log.w("MainActivity", "Failed to reschedule reminders on launch: ${e.message}")
                               }
                          }
                     }

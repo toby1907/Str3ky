@@ -71,9 +71,9 @@ import com.example.str3ky.R
 import com.example.str3ky.core.notification.TimerService
 import com.example.str3ky.data.CountdownTimerManager
 import com.example.str3ky.data.TimerState
+import com.example.str3ky.formatMillisecondsToTimeString
 import com.example.str3ky.ui.nav.DONE_SCREEN
 import com.example.str3ky.ui.nav.SESSION_SCREEN
-import java.util.Locale
 import kotlinx.coroutines.flow.collectLatest
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -437,10 +437,7 @@ private fun Timer(
                     color = MaterialTheme.colorScheme.primary.copy(alpha = .25f)
                 )
             }
-            val i = timeLeft
-            val minutes = i / 1000 / 60
-            val seconds = i / 1000 % 60
-            val formattedTime = String.format(Locale.US, "%02d:%02d", minutes, seconds)
+            val formattedTime = formatMillisecondsToTimeString(timeLeft)
             if (isFinishedConfirmed) {
                 Text(
                     text = "Session completed!",

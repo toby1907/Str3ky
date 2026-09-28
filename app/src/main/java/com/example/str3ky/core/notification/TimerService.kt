@@ -260,10 +260,17 @@ class TimerService : Service() {
                         val goalId = countdownTimerManager.goalId.value
                         // Post completed notification whenever we have a valid goalId (don't gate on totalFocusSet)
                         if (goalId != -1) {
-                            // Extra safety: if manager currently reports a session in progress, skip posting completed
-                            if (countdownTimerManager.sessionInProgress()) {
-                                Log.w(TAG, "Manager reports session in progress at finished token=$token; skipping completed notification to avoid race")
-                                return@collectLatest
+                            // If sessionInProgress lags for a moment, wait briefly instead of dropping the
+                            // completed notification (which can leave a stale "Focus X/Y 0:01" notification).
+                            var inProgress = countdownTimerManager.sessionInProgress()
+                            var inProgressChecks = 0
+                            while (inProgress && inProgressChecks < 10) {
+                                delay(50)
+                                inProgress = countdownTimerManager.sessionInProgress()
+                                inProgressChecks++
+                            }
+                            if (inProgress) {
+                                Log.w(TAG, "Manager still reports session in progress at finished token=$token after wait; continuing with completed notification")
                             }
                             Log.d(TAG, "Posting completed notification for goalId=$goalId token=$token")
                             val finishedPhase = countdownTimerManager.lastFinishedPhase.value ?: Phase.COMPLETED
@@ -376,7 +383,6 @@ class TimerService : Service() {
         const val ACTION_REFRESH_NOTIFICATION = "com.example.str3ky.action.REFRESH_NOTIFICATION"
     }
 }
-
 
 
 

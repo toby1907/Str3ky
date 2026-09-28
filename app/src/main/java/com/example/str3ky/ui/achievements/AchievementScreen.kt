@@ -155,7 +155,7 @@ fun AchievementScreen(navController: NavHostController, viewModel: AchievementVi
                 onConfirmation = {
                     val selected = selectedAchievement!!
                     viewModel.markAchievementSeen(
-                        selected.achievementId.ifBlank { selected.name }
+                        selected.achievementId?.ifBlank { selected.name } ?: selected.name
                     )
                     showDialog = false
                 },

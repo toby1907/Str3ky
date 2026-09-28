@@ -92,7 +92,7 @@ data class User(
     }
 }
 data class Achievement(
-    val achievementId: String = "",
+    val achievementId: String? = null,
     val name: String,
     val chanceInPercent: Int,
     val iconKey: IconKey,

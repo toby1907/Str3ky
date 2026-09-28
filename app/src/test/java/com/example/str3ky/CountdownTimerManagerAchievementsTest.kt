@@ -1,12 +1,12 @@
 package com.example.str3ky
 
-import com.example.str3ky.core.notification.TimerServiceManager
+import com.example.str3ky.core.notification.NotificationAdapter
+import com.example.str3ky.core.notification.TimerServiceAdapter
 import com.example.str3ky.data.CountdownTimerManager
 import com.example.str3ky.data.DayProgress
 import com.example.str3ky.data.User
-import com.example.str3ky.repository.GoalRepositoryImpl
-import com.example.str3ky.repository.UserRepositoryImpl
-import com.florianwalther.incentivetimer.core.notification.DefaultNotificationHelper
+import com.example.str3ky.repository.GoalRepository
+import com.example.str3ky.repository.UserRepository
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
 import org.junit.Before
@@ -18,10 +18,10 @@ import org.mockito.kotlin.whenever
 class CountdownTimerManagerAchievementsTest {
 
     private lateinit var manager: CountdownTimerManager
-    private val timerServiceManager: TimerServiceManager = mock()
-    private val goalRepository: GoalRepositoryImpl = mock()
-    private val notificationHelper: DefaultNotificationHelper = mock()
-    private val userRepository: UserRepositoryImpl = mock()
+    private val timerServiceManager: TimerServiceAdapter = mock()
+    private val goalRepository: GoalRepository = mock()
+    private val notificationHelper: NotificationAdapter = mock()
+    private val userRepository: UserRepository = mock()
 
     @Before
     fun setup() {
@@ -62,7 +62,6 @@ class CountdownTimerManagerAchievementsTest {
     }
 
 }
-
 
 
 

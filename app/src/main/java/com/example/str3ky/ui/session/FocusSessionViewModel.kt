@@ -110,10 +110,15 @@ class FocusSessionViewModel @Inject constructor(
     // Public function to set number of sessions and breaks based on total timer value (clamped)
     fun updateSessionsAndBreaks() {
         val minutes = timerValue.value.coerceIn(10, 240)
-        val (sessions, breaks) = computeSessionsAndBreaksForTotalMinutes(minutes)
-        numSessions.intValue = sessions
-        numBreaks.intValue = breaks
-        Log.d("FocusSessionVM", "updateSessionsAndBreaks: minutes=$minutes -> sessions=${numSessions.intValue}, breaks=${numBreaks.intValue}")
+        if (skipBreak.value) {
+            numSessions.intValue = 1
+            numBreaks.intValue = 0
+        } else {
+            val (sessions, breaks) = computeSessionsAndBreaksForTotalMinutes(minutes)
+            numSessions.intValue = sessions
+            numBreaks.intValue = breaks
+        }
+        Log.d("FocusSessionVM", "updateSessionsAndBreaks: minutes=$minutes skipBreak=${skipBreak.value} -> sessions=${numSessions.intValue}, breaks=${numBreaks.intValue}")
     }
 
     fun sessionDurationCalculation() {
@@ -136,7 +141,6 @@ class FocusSessionViewModel @Inject constructor(
 
 
 }
-
 
 
 

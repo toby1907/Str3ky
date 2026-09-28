@@ -1,14 +1,14 @@
 package com.example.str3ky.data
 
 import com.example.str3ky.core.notification.NotificationAdapter
-import com.example.str3ky.data.Achievement
-import com.example.str3ky.data.User
+import com.example.str3ky.core.notification.TimerServiceAdapter
+import com.example.str3ky.repository.GoalRepository
 import com.example.str3ky.repository.UserRepository
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
@@ -19,124 +19,114 @@ import org.junit.Test
 class CountdownTimerManagerAchievementTest {
 
     private class FakeUserRepository(initial: User) : UserRepository {
-        private val _userFlow = MutableStateFlow(listOf(initial))
+        private val userFlow = MutableStateFlow(listOf(initial))
 
         override suspend fun save(user: User) {
-            _userFlow.value = listOf(user)
+            userFlow.value = listOf(user)
         }
 
-        override fun getUser(): Flow<List<User>> = _userFlow
+        override fun getUser(): Flow<List<User>> = userFlow
 
-        override suspend fun deleteUsers(vararg users: User) {
-            // no-op
-        }
+        override suspend fun deleteUsers(vararg users: User) = Unit
 
         override suspend fun update(user: User) {
-            _userFlow.value = listOf(user)
+            userFlow.value = listOf(user)
         }
 
         override suspend fun updateUserAtomically(transform: suspend (User) -> User) {
-            val current = _userFlow.value.first()[0]
-            val merged = runCatching { transform(current) }.getOrNull() ?: current
-            _userFlow.value = listOf(merged)
+            val current = userFlow.value.firstOrNull() ?: return
+            userFlow.value = listOf(transform(current))
         }
 
         override suspend fun addAchievementsAtomically(achievementsToAdd: List<Achievement>): List<Achievement> {
-            val current = _userFlow.value.first()[0]
-            val existingNames = current.achievementsUnlocked.map { it.name }.toSet()
-            val actuallyToAdd = achievementsToAdd.filter { it.name !in existingNames }
-            if (actuallyToAdd.isEmpty()) return emptyList()
-            val merged = (current.achievementsUnlocked + actuallyToAdd).distinctBy { it.name }
-            val updated = current.copy(achievementsUnlocked = merged)
-            _userFlow.value = listOf(updated)
-            return actuallyToAdd
+            val current = userFlow.value.firstOrNull() ?: return emptyList()
+            val existing = current.achievementsUnlocked.map { it.name }.toSet()
+            val toAdd = achievementsToAdd.filter { it.name !in existing }
+            if (toAdd.isEmpty()) return emptyList()
+            userFlow.value = listOf(current.copy(achievementsUnlocked = current.achievementsUnlocked + toAdd))
+            return toAdd
         }
+    }
+
+    private class FakeTimerServiceAdapter : TimerServiceAdapter {
+        override fun startTimerService(suppressNextFinished: Boolean) = Unit
+        override fun stopTimerService() = Unit
+    }
+
+    private class FakeGoalRepository : GoalRepository {
+        override fun getGoal(id: Int): Flow<Goal?> = flowOf(null)
+        override suspend fun delete(goal: Goal) = Unit
+        override suspend fun save(goal: Goal, callback: (Int) -> Unit) = Unit
+        override suspend fun update(goal: Goal) = Unit
+        override fun getAllGoals(): Flow<List<Goal>> = flowOf(emptyList())
+        override fun getGoalsForUser(userId: Int): Flow<List<Goal>> = flowOf(emptyList())
+        override fun scheduleRemindersForGoal(goal: Goal, dayProgressList: List<DayProgress>) = Unit
+        override fun cancelRemindersForGoal(goal: Goal, dayProgressList: List<DayProgress>) = Unit
+        override fun cancelReminderForDayProgress(goal: Goal, dayProgress: DayProgress) = Unit
     }
 
     private class FakeNotificationAdapter : NotificationAdapter {
         val shown = mutableListOf<Achievement>()
+        override fun removeTimerCompletedNotification() = Unit
+        override fun removeTimerServiceNotification() = Unit
+        override fun removeResumeTimerNotification() = Unit
         override fun showAchievementUnlockedNotification(achievement: Achievement) {
             shown.add(achievement)
         }
-
-        override fun removeTimerServiceNotification() {}
-        override fun removeTimerCompletedNotification() {}
+        override fun showTimerServiceNotification() = Unit
+        override fun showResumeTimerNotification(
+            currentPhase: CountdownTimerManager.Phase,
+            timeLeftInMillis: Long,
+            focusCompleted: Int,
+            breakCompleted: Int
+        ) = Unit
+        override fun showTimerCompletedNotification(
+            finishedPhase: CountdownTimerManager.Phase,
+            goalId: Int,
+            progressDate: Long,
+            sessionDuration: Long
+        ) = Unit
+        override fun updateTimerServiceNotification(
+            currentPhase: CountdownTimerManager.Phase,
+            timeLeftInMillis: Long,
+            timerRunning: Boolean,
+            goalId: Int,
+            totalSessions: Int,
+            sessionDuration: Int,
+            progressDate: Long,
+            focusCompleted: Int,
+            breakCompleted: Int
+        ) = Unit
     }
 
     @Test
     fun `accumulateSessionHours increases user hours and unlocks hour achievement`() = runTest {
-        val testScope = TestScope(UnconfinedTestDispatcher(testScheduler))
-        val initialUser = User(id = 1, totalHoursSpent = 9.0, achievementsUnlocked = emptyList(), longestStreak = 0, currentStreak = 0, lastCompletedDate = 0L)
-        val repo = FakeUserRepository(initialUser)
-        val notif = FakeNotificationAdapter()
+        val scope = TestScope(UnconfinedTestDispatcher(testScheduler))
+        val repo = FakeUserRepository(
+            User(
+                id = 1,
+                totalHoursSpent = 9.0,
+                achievementsUnlocked = emptyList(),
+                longestStreak = 0,
+                currentStreak = 0,
+                lastCompletedDate = 0L
+            )
+        )
+        val notifications = FakeNotificationAdapter()
         val manager = CountdownTimerManager(
-            timerServiceAdapter = object: TimerServiceAdapter { override fun startTimerService(suppressNextFinished: Boolean) {} override fun startTimerService() {} override fun stopTimerService() {} },
-            goalRepository = object: com.example.str3ky.repository.GoalRepository { /* minimal stub */
-                override fun save(goal: com.example.str3ky.data.Goal, onSaved: (Long) -> Unit) {}
-                override fun getGoals(): Flow<List<com.example.str3ky.data.Goal>> = flow { emit(emptyList()) }
-                override fun cancelReminderForDayProgress(goal: com.example.str3ky.data.Goal, dayProgress: DayProgress) {}
-                override suspend fun scheduleRemindersForGoal(goal: com.example.str3ky.data.Goal) {}
-            },
-            notificationAdapter = notif,
+            timerServiceAdapter = FakeTimerServiceAdapter(),
+            goalRepository = FakeGoalRepository(),
+            notificationAdapter = notifications,
             userRepository = repo,
-            externalScope = testScope
+            externalScope = scope
         )
 
-        // accumulate 1 hour -> should reach 10 and unlock TIME_TRAVELER
         manager.progressDate.value = System.currentTimeMillis()
         manager.accumulateSessionHours(1.0)
-
-        // give coroutines a moment
         testScheduler.advanceUntilIdle()
 
-        val users = repo.getUser().first()
-        assertEquals(10.0, users[0].totalHoursSpent, 0.001)
-        // notification adapter should have been called for unlocked achievement
-        assertEquals(1, notif.shown.size)
-    }
-
-    @Test
-    fun `checkAndUnlockAchievements is idempotent`() = runTest {
-        val testScope = TestScope(UnconfinedTestDispatcher(testScheduler))
-        val initialUser = User(id = 1, totalHoursSpent = 50.0, achievementsUnlocked = emptyList(), longestStreak = 0, currentStreak = 0, lastCompletedDate = 0L)
-        val repo = FakeUserRepository(initialUser)
-        val notif = FakeNotificationAdapter()
-        val manager = CountdownTimerManager(
-            timerServiceAdapter = object: TimerServiceAdapter { override fun startTimerService(suppressNextFinished: Boolean) {} override fun startTimerService() {} override fun stopTimerService() {} },
-            goalRepository = object: com.example.str3ky.repository.GoalRepository { override fun save(goal: com.example.str3ky.data.Goal, onSaved: (Long) -> Unit) {} override fun getGoals(): Flow<List<com.example.str3ky.data.Goal>> = flow { emit(emptyList()) } override fun cancelReminderForDayProgress(goal: com.example.str3ky.data.Goal, dayProgress: DayProgress) {} override suspend fun scheduleRemindersForGoal(goal: com.example.str3ky.data.Goal) {} },
-            notificationAdapter = notif,
-            userRepository = repo,
-            externalScope = testScope
-        )
-
-        // call check twice
-        manager.checkAndUnlockAchievements(repo.getUser().first()[0])
-        testScheduler.advanceUntilIdle()
-        manager.checkAndUnlockAchievements(repo.getUser().first()[0])
-        testScheduler.advanceUntilIdle()
-
-        // Only TIME_MASTER and TIME_TRAVELER (and maybe others) should have been added once each
-        val users = repo.getUser().first()
-        assertEquals(true, users[0].achievementsUnlocked.size >= 1)
-        // Notification shows should not contain duplicates for same achievement
-        val names = notif.shown.map { it.name }
-        assertEquals(names.toSet().size, names.size)
+        val user = repo.getUser().first()[0]
+        assertEquals(10.0, user.totalHoursSpent, 0.001)
+        assertEquals(1, notifications.shown.size)
     }
 }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-

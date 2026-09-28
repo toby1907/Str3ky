@@ -219,10 +219,33 @@ class AddScreenViewModel @Inject constructor(
             AddChallengeEvent.SaveNote -> {
                 viewModelScope.launch {
                     try {
-                        val progressList = generateProgress(
+                        val selectedDaySet = convertToDayOfWeekSet(selectedDays.value).toList()
+                        val generatedProgress = generateProgress(
                             noOfDays = noOfDays.value.noOfDays,
-                            selectedDays = convertToDayOfWeekSet(selectedDays.value).toList()
+                            selectedDays = selectedDaySet,
+                            startDateMillis = startDate.value.startDate
                         )
+                        val isEditing = currentGoalId != null
+                        val existingGoalSnapshot = goalState.value.goal
+                        val progressList = when {
+                            isEditing && existingGoalSnapshot != null && existingGoalSnapshot.progress.isNotEmpty() -> {
+                                if (hasProgressPlanChanged(
+                                        existingGoal = existingGoalSnapshot,
+                                        newNoOfDays = noOfDays.value.noOfDays,
+                                        newOccurrence = frequency.value.frequency,
+                                        newStartDate = startDate.value.startDate
+                                    )
+                                ) {
+                                    mergeEditedProgress(
+                                        existingProgress = existingGoalSnapshot.progress,
+                                        regeneratedProgress = generatedProgress
+                                    )
+                                } else {
+                                    existingGoalSnapshot.progress
+                                }
+                            }
+                            else -> generatedProgress
+                        }
                         val goal = Goal(
                             id = currentGoalId,
                             title = goalName.value.goalName,
@@ -241,7 +264,13 @@ class AddScreenViewModel @Inject constructor(
                          goalRepository.save(goal){goalId ->
                              val goalWithId = goal.copy(id = goalId)
                              if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                                 if (goal.alarmTime != null)  {
+                                 if (isEditing && existingGoalSnapshot != null) {
+                                     goalRepository.cancelRemindersForGoal(
+                                         existingGoalSnapshot,
+                                         existingGoalSnapshot.progress
+                                     )
+                                 }
+                                 if (goalWithId.alarmTime != null)  {
                                      scheduleReminders(
                                          goalWithId,
                                          dayProgressList = progressList
@@ -340,18 +369,26 @@ class AddScreenViewModel @Inject constructor(
         )
     }
 
-    fun generateProgress(noOfDays: Int, selectedDays: List<DayOfWeek>): List<DayProgress> {
+    fun generateProgress(
+        noOfDays: Int,
+        selectedDays: List<DayOfWeek>,
+        startDateMillis: Long
+    ): List<DayProgress> {
         val progressList = mutableListOf<DayProgress>()
 
-        // Initialize the date (you can set it to the current date or any other start date)
+        // Generate day slots from the selected start date (normalized to day start)
         val calendar = Calendar.getInstance()
-        calendar.timeInMillis = System.currentTimeMillis()
+        calendar.timeInMillis = if (startDateMillis > 0L) startDateMillis else System.currentTimeMillis()
+        calendar.set(Calendar.HOUR_OF_DAY, 0)
+        calendar.set(Calendar.MINUTE, 0)
+        calendar.set(Calendar.SECOND, 0)
+        calendar.set(Calendar.MILLISECOND, 0)
 
         var daysAdded = 0
         while (daysAdded < noOfDays) {
-            val dayOfWeek = DayOfWeek.entries[calendar.get(Calendar.DAY_OF_WEEK) - 1]
+            val dayOfWeek = mapCalendarDayToGoalDay(calendar.get(Calendar.DAY_OF_WEEK))
             if (dayOfWeek in selectedDays) {
-                progressList.add(DayProgress(calendar.timeInMillis, false,0.0))
+                progressList.add(DayProgress(calendar.timeInMillis, false, 0.0))
                 daysAdded++
             }
             calendar.add(Calendar.DAY_OF_MONTH, 1) // Add one day
@@ -366,6 +403,29 @@ class AddScreenViewModel @Inject constructor(
         viewModelScope.launch {
             goalRepository.scheduleRemindersForGoal(goal, dayProgressList)
         }
+    }
+
+    fun beginEdit(goal: Goal) {
+        currentGoalId = goal.id
+        _goalState.value = _goalState.value.copy(goal = goal)
+        _goalName.value = _goalName.value.copy(goalName = goal.title)
+        _description.value = _description.value.copy(description = goal.description)
+        _frequency.value = _frequency.value.copy(frequency = goal.occurrence)
+        _selectedDays.value = if (goal.occurrence.selectedDays.isEmpty()) {
+            defaultSelectedDays
+        } else {
+            goal.occurrence.selectedDays.map { getAbbreviation(it) }
+        }
+        _focusTime.value = _focusTime.value.copy(focusTime = goal.focusSet)
+        _alarmTime.value = _alarmTime.value.copy(alarmTime = goal.alarmTime)
+        _startDate.value = _startDate.value.copy(startDate = goal.startDate)
+        _goalColor.intValue = goal.color
+        initialDraftColor = goal.color
+        _goalCompleted.value = goal.completed
+        _progress.value = goal.progress
+        _noOfDays.value = _noOfDays.value.copy(noOfDays = goal.noOfDays)
+        _durationInfo.value = _durationInfo.value.copy(durationInfo = goal.durationInfo)
+        userId.value = goal.userId
     }
 
     fun showSnackbar() {
@@ -409,8 +469,70 @@ class AddScreenViewModel @Inject constructor(
 
 }
 
+internal fun mapCalendarDayToGoalDay(calendarDay: Int): DayOfWeek {
+    return when (calendarDay) {
+        Calendar.MONDAY -> DayOfWeek.MONDAY
+        Calendar.TUESDAY -> DayOfWeek.TUESDAY
+        Calendar.WEDNESDAY -> DayOfWeek.WEDNESDAY
+        Calendar.THURSDAY -> DayOfWeek.THURSDAY
+        Calendar.FRIDAY -> DayOfWeek.FRIDAY
+        Calendar.SATURDAY -> DayOfWeek.SATURDAY
+        Calendar.SUNDAY -> DayOfWeek.SUNDAY
+        else -> DayOfWeek.MONDAY
+    }
+}
 
+private fun startOfDayMillis(millis: Long): Long {
+    val calendar = Calendar.getInstance()
+    calendar.timeInMillis = millis
+    calendar.set(Calendar.HOUR_OF_DAY, 0)
+    calendar.set(Calendar.MINUTE, 0)
+    calendar.set(Calendar.SECOND, 0)
+    calendar.set(Calendar.MILLISECOND, 0)
+    return calendar.timeInMillis
+}
 
+internal fun hasProgressPlanChanged(
+    existingGoal: Goal,
+    newNoOfDays: Int,
+    newOccurrence: OccurrenceSelection,
+    newStartDate: Long
+): Boolean {
+    return existingGoal.noOfDays != newNoOfDays ||
+        existingGoal.occurrence != newOccurrence ||
+        startOfDayMillis(existingGoal.startDate) != startOfDayMillis(newStartDate)
+}
+
+internal fun mergeEditedProgress(
+    existingProgress: List<DayProgress>,
+    regeneratedProgress: List<DayProgress>,
+    nowMillis: Long = System.currentTimeMillis()
+): List<DayProgress> {
+    val todayStart = startOfDayMillis(nowMillis)
+    val existingByDay = existingProgress.associateBy { startOfDayMillis(it.date) }
+
+    val preservedHistory = existingProgress.filter { progress ->
+        val dayStart = startOfDayMillis(progress.date)
+        progress.completed || dayStart < todayStart
+    }
+
+    val rebuiltFuture = regeneratedProgress.map { progress ->
+        val dayStart = startOfDayMillis(progress.date)
+        val existing = existingByDay[dayStart]
+        if (existing != null && existing.completed) {
+            existing
+        } else {
+            progress.copy(
+                completed = false,
+                hoursSpent = existing?.hoursSpent ?: 0.0
+            )
+        }
+    }
+
+    return (preservedHistory + rebuiltFuture)
+        .distinctBy { startOfDayMillis(it.date) }
+        .sortedBy { it.date }
+}
 
 
 

@@ -8,6 +8,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.str3ky.data.CountdownTimerManager
 import com.example.str3ky.data.DayProgress
 import com.example.str3ky.data.TimerState
+import com.example.str3ky.minutesToMilliseconds
 import com.example.str3ky.repository.GoalRepositoryImpl
 import com.example.str3ky.ui.add_challenge_screen.GoalState
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -39,7 +40,7 @@ class SessionScreenViewModel
 
     private val currentTimeTargetInMillisFlow = MutableStateFlow(0L)
     val currentTimeTargetInMillis: Flow<Long> = currentTimeTargetInMillisFlow
-    private val timeLeftInMillisFlow = MutableStateFlow(10000L)
+    private val timeLeftInMillisFlow = MutableStateFlow(0L)
     val timeLeftInMillis: Flow<Long> = timeLeftInMillisFlow
     private val
             currentphase = MutableStateFlow(
@@ -92,11 +93,13 @@ class SessionScreenViewModel
             countdownTimerManager._totalNoOfBreaks.value = breaks
         }
         if (initialSessionDuration > 0) {
-            // keep quick/dev duration (10s) as before for UI/dev; production mapping can convert minutes to millis
-            countdownTimerManager.currentTimeTargetInMillisFlow.value = 10000L
-            countdownTimerManager.timeLeftInMillisFlow.value = 10000L
-            countdownTimerManager._sessionTotalDurationMillis.value = 10000L
+            val sessionDurationMillis = minutesToMilliseconds(initialSessionDuration)
+            countdownTimerManager.currentTimeTargetInMillisFlow.value = sessionDurationMillis
+            countdownTimerManager.timeLeftInMillisFlow.value = sessionDurationMillis
+            countdownTimerManager._sessionTotalDurationMillis.value = sessionDurationMillis
             countdownTimerManager.sessionDuration.value = initialSessionDuration
+            currentTimeTargetInMillisFlow.value = sessionDurationMillis
+            timeLeftInMillisFlow.value = sessionDurationMillis
         }
 
         // If this screen was opened with explicit navigation parameters (starting a fresh session),
