@@ -87,21 +87,8 @@ fun SessionScreen(
     val timerState by viewModel.timerState.collectAsState()
     val context = LocalContext.current
     val activity = context as? Activity
-    val view = LocalView.current
-    // Use the app background color for both the status bar and the screen
     val screenBackground: Color = MaterialTheme.colorScheme.background
     val opaqueBackground = screenBackground.copy(alpha = 1f)
-    if (!view.isInEditMode) {
-        SideEffect {
-            (view.context as? Activity)?.window?.apply {
-                try { WindowCompat.setDecorFitsSystemWindows(this, false) } catch (_: Throwable) {}
-                statusBarColor = opaqueBackground.toArgb()
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                    try { setStatusBarContrastEnforced(false) } catch (_: Throwable) {}
-                }
-            }
-        }
-    }
 
     // Notification permission request (Android 13+)
     val showPermissionDialog = remember { mutableStateOf(false) }

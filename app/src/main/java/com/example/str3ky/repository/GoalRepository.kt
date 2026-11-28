@@ -56,7 +56,7 @@ class GoalRepositoryImpl @Inject constructor(private val goalDao: GoalDao, @Appl
     }
 
 
-    private val _alarmPermissionNeeded = MutableSharedFlow<Unit>()
+    private val _alarmPermissionNeeded = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     val alarmPermissionNeeded: SharedFlow<Unit> = _alarmPermissionNeeded.asSharedFlow()
     companion object {
         const val GOAL_ID_EXTRA = "goalId"
@@ -67,21 +67,30 @@ class GoalRepositoryImpl @Inject constructor(private val goalDao: GoalDao, @Appl
         if (goal.alarmTime == null) return
 
         val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            if (!alarmManager.canScheduleExactAlarms()) {
-                _alarmPermissionNeeded.tryEmit(Unit)
-                return
-            }
+        val canUseExactAlarms = canScheduleExactAlarms(alarmManager)
+        if (!canUseExactAlarms) {
+            _alarmPermissionNeeded.tryEmit(Unit)
         }
 
         for (dayProgress in dayProgressList) {
             if (dayProgress.completed) continue
-            scheduleReminder(goal, dayProgress)
+            scheduleReminder(goal, dayProgress, allowExact = canUseExactAlarms)
         }
     }
 
-    private fun scheduleReminder(goal: Goal, dayProgress: DayProgress) {
+    private fun canScheduleExactAlarms(alarmManager: AlarmManager): Boolean {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            alarmManager.canScheduleExactAlarms()
+        } else {
+            true
+        }
+    }
+
+    private fun scheduleReminder(
+        goal: Goal,
+        dayProgress: DayProgress,
+        allowExact: Boolean = canScheduleExactAlarms(context.getSystemService(Context.ALARM_SERVICE) as AlarmManager)
+    ) {
         val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         val goalId = goal.id ?: return
         val triggerAt = resolveReminderTriggerAt(goal.alarmTime ?: return, dayProgress) ?: run {
@@ -101,23 +110,48 @@ class GoalRepositoryImpl @Inject constructor(private val goalDao: GoalDao, @Appl
             intent,
             flags
         )
-        Log.d("GoalRepository", "Alarm scheduled for: ${Calendar.getInstance().apply { timeInMillis = triggerAt }.time}")
+        Log.d("GoalRepository", "Alarm scheduled (exact=$allowExact) for: ${Calendar.getInstance().apply { timeInMillis = triggerAt }.time}")
         try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                alarmManager.setExactAndAllowWhileIdle(
-                    AlarmManager.RTC_WAKEUP,
-                    triggerAt,
-                    pendingIntent
-                )
+            if (allowExact) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                    alarmManager.setExactAndAllowWhileIdle(
+                        AlarmManager.RTC_WAKEUP,
+                        triggerAt,
+                        pendingIntent
+                    )
+                } else {
+                    alarmManager.setExact(
+                        AlarmManager.RTC_WAKEUP,
+                        triggerAt,
+                        pendingIntent
+                    )
+                }
             } else {
-                alarmManager.setExact(
-                    AlarmManager.RTC_WAKEUP,
-                    triggerAt,
-                    pendingIntent
-                )
+                scheduleInexactFallback(alarmManager, triggerAt, pendingIntent)
             }
         } catch (e: SecurityException) {
-            Log.e("GoalRepository", "SecurityException: ${e.message}")
+            Log.w("GoalRepository", "Exact alarm SecurityException, falling back to inexact alarm: ${e.message}")
+            scheduleInexactFallback(alarmManager, triggerAt, pendingIntent)
+        }
+    }
+
+    private fun scheduleInexactFallback(
+        alarmManager: AlarmManager,
+        triggerAt: Long,
+        pendingIntent: PendingIntent
+    ) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            alarmManager.setAndAllowWhileIdle(
+                AlarmManager.RTC_WAKEUP,
+                triggerAt,
+                pendingIntent
+            )
+        } else {
+            alarmManager.set(
+                AlarmManager.RTC_WAKEUP,
+                triggerAt,
+                pendingIntent
+            )
         }
     }
 
@@ -181,17 +215,19 @@ class GoalRepositoryImpl @Inject constructor(private val goalDao: GoalDao, @Appl
     }
 
     fun rescheduleAllReminders() {
+        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        val allowExact = canScheduleExactAlarms(alarmManager)
         val goals = goalDao.getAllGoalsBlocking()
         goals.forEach { goal ->
             goal.progress.filter { !it.completed && goal.alarmTime != null }.forEach { dayProgress ->
-                scheduleReminder(goal, dayProgress)
+                scheduleReminder(goal, dayProgress, allowExact = allowExact)
             }
         }
     }
 
     private fun createReminderIntent(goalId: Int, dayProgressDate: Long): Intent {
         return Intent(context, AlarmReceiver::class.java).apply {
-            action = "com.example.str3ky.REMINDER.$goalId.$dayProgressDate"
+            action = "com.toby1907.str3ky.REMINDER.$goalId.$dayProgressDate"
             data = Uri.parse("str3ky://reminder/$goalId/$dayProgressDate")
             putExtra(GOAL_ID_EXTRA, goalId)
             putExtra(PROGRESS_DATE_EXTRA, dayProgressDate)

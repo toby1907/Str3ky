@@ -2,14 +2,12 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC"/>
-    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
-    <uses-permission android:name="android.permission.VIBRATE"/>
-    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
-
-
 
     <application
         android:name=".GoalApplication"
@@ -39,23 +37,36 @@
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data
-                    android:scheme="myapp"
-                    android:host="donescreen" />
+                <data android:scheme="str3ky" android:host="donescreen" />
+                <data android:scheme="str3ky" android:host="sessionscreen" />
+                <data android:scheme="str3ky" android:host="progressscreen" />
+                <data android:scheme="str3ky" android:host="achievements_screen" />
             </intent-filter>
-
         </activity>
-        <service android:name=".core.notification.TimerService"
-            android:foregroundServiceType="dataSync">
+
+        <service
+            android:name=".core.notification.TimerService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="User-initiated focus session countdown timer with live notification controls" />
         </service>
-        <receiver android:name=".core.alarm.AlarmReceiver"
-            android:exported="false"/>
-        <receiver android:name=".core.alarm.BootReceiver"
+
+        <receiver
+            android:name=".core.alarm.AlarmReceiver"
+            android:exported="false" />
+
+        <receiver
+            android:name=".core.alarm.BootReceiver"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
             </intent-filter>
         </receiver>
+
         <receiver
             android:name=".core.notification.TimerNotificationBroadcastReceiver"
             android:exported="false" />

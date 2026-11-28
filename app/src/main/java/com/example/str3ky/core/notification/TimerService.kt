@@ -1,17 +1,16 @@
 package com.example.str3ky.core.notification
 
 import android.app.Service
-import android.app.Notification
 import android.content.Intent
+import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
 import android.util.Log
+import androidx.core.app.ServiceCompat
 import com.example.str3ky.data.CountdownTimerManager
 import com.example.str3ky.data.CountdownTimerManager.Phase
 import com.example.str3ky.di.ApplicationScope
 import com.example.str3ky.millisecondsToMinutes
-import com.florianwalther.incentivetimer.core.notification.DefaultNotificationHelper
-import com.florianwalther.incentivetimer.core.notification.TIMER_SERVICE_NOTIFICATION_ID
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -78,7 +77,8 @@ class TimerService : Service() {
                                         currentPhase = timerStates.currentPhase,
                                         timeLeftInMillis = timerStates.timeLeftInMillis,
                                         focusCompleted = timerStates.focusCompleted,
-                                        breakCompleted = timerStates.breakCompleted
+                                        breakCompleted = timerStates.breakCompleted,
+                                        totalSessions = timerStates.totalFocusSet.coerceAtLeast(1)
                                     )
                                 }
                             } catch (e: Exception) {
@@ -117,37 +117,19 @@ class TimerService : Service() {
             }
         }
 
-        // Use API-34 overload to provide foreground service type when available to satisfy targetSdk 34 requirements.
         val baseNotification = notificationHelper.getBaseTimerServiceNotification().build()
 
-        try {
-            if (Build.VERSION.SDK_INT >= 34) {
-                // Try to use the API-34 three-arg startForeground at runtime via reflection.
-                // This avoids a compile-time dependency on ServiceInfo when compileSdk < 34.
-                try {
-                    val serviceInfoClass = Class.forName("android.app.ServiceInfo")
-                    val field = serviceInfoClass.getField("FOREGROUND_SERVICE_TYPE_DATA_SYNC")
-                    val type = (field.get(null) as? Int) ?: 0
-
-                    // Call startForeground(int, Notification, int) reflectively
-                    val startForegroundMethod = Service::class.java.getMethod(
-                        "startForeground",
-                        Int::class.javaPrimitiveType,
-                        Notification::class.java,
-                        Int::class.javaPrimitiveType
-                    )
-                    startForegroundMethod.invoke(this, TIMER_SERVICE_NOTIFICATION_ID, baseNotification, type)
-                } catch (inner: Exception) {
-                    Log.w(TAG, "Reflection startForeground failed, falling back to two-arg startForeground: ${inner.message}")
-                    startForeground(TIMER_SERVICE_NOTIFICATION_ID, baseNotification)
-                }
-            } else {
-                startForeground(TIMER_SERVICE_NOTIFICATION_ID, baseNotification)
-            }
-        } catch (e: Exception) {
-            Log.w(TAG, "startForeground failed: ${e.message}")
-            startForeground(TIMER_SERVICE_NOTIFICATION_ID, baseNotification)
+        val foregroundServiceType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+        } else {
+            0
         }
+        ServiceCompat.startForeground(
+            this,
+            TIMER_SERVICE_NOTIFICATION_ID,
+            baseNotification,
+            foregroundServiceType
+        )
 
         timerJob?.cancel()
         timerJob = serviceScope.launch {
@@ -217,7 +199,8 @@ class TimerService : Service() {
                                 currentPhase = timerStates.currentPhase,
                                 timeLeftInMillis = timerStates.timeLeftInMillis,
                                 focusCompleted = timerStates.focusCompleted,
-                                breakCompleted = timerStates.breakCompleted
+                                breakCompleted = timerStates.breakCompleted,
+                                totalSessions = timerStates.totalFocusSet.coerceAtLeast(1)
                             )
                         }
                     }
@@ -296,12 +279,7 @@ class TimerService : Service() {
                     }
 
                     // Stop the foreground service now that session reached COMPLETED
-                    if (Build.VERSION.SDK_INT >= 24) {
-                        stopForeground(STOP_FOREGROUND_REMOVE)
-                    } else {
-                        @Suppress("DEPRECATION")
-                        stopForeground(true)
-                    }
+                    ServiceCompat.stopForeground(this@TimerService, ServiceCompat.STOP_FOREGROUND_REMOVE)
                     stopSelf()
                 }
             }
@@ -309,7 +287,7 @@ class TimerService : Service() {
 
         handleStart(intent)
 
-        return START_STICKY
+        return START_NOT_STICKY
     }
 
     private fun handleStart(intent: Intent?) {
@@ -350,11 +328,7 @@ class TimerService : Service() {
         timerJob?.cancel()
         countdownTimerManager.cancelCountdown()
         timerStateCache.clear()
-        if (Build.VERSION.SDK_INT >= 24) {
-            stopForeground(STOP_FOREGROUND_REMOVE)
-        } else {
-            stopForeground(true)
-        }
+        ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
 
@@ -377,10 +351,10 @@ class TimerService : Service() {
         const val EXTRA_SESSION_DURATION = "extra_session_duration"
         const val EXTRA_PROGRESS_DATE = "extra_progress_date"
 
-        const val ACTION_SUPPRESS_NEXT_FINISHED = "com.example.str3ky.action.SUPPRESS_NEXT_FINISHED"
-        const val ACTION_PIP_TOGGLE_PLAY_PAUSE = "com.example.str3ky.action.PIP_TOGGLE_PLAY_PAUSE"
-        const val ACTION_PIP_STOP = "com.example.str3ky.action.PIP_STOP"
-        const val ACTION_REFRESH_NOTIFICATION = "com.example.str3ky.action.REFRESH_NOTIFICATION"
+        const val ACTION_SUPPRESS_NEXT_FINISHED = "com.toby1907.str3ky.action.SUPPRESS_NEXT_FINISHED"
+        const val ACTION_PIP_TOGGLE_PLAY_PAUSE = "com.toby1907.str3ky.action.PIP_TOGGLE_PLAY_PAUSE"
+        const val ACTION_PIP_STOP = "com.toby1907.str3ky.action.PIP_STOP"
+        const val ACTION_REFRESH_NOTIFICATION = "com.toby1907.str3ky.action.REFRESH_NOTIFICATION"
     }
 }
 

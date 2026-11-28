@@ -14,8 +14,10 @@ import android.os.Bundle
 import android.util.Log
 import android.util.Rational
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import com.example.str3ky.core.notification.TimerService
 import com.example.str3ky.data.CountdownTimerManager.Phase
@@ -26,18 +28,15 @@ import com.example.str3ky.ui.nav.MyAppNavHost
 import com.example.str3ky.ui.nav.SESSION_SCREEN
 import com.example.str3ky.ui.nav.MAIN_SCREEN
 import com.example.str3ky.ui.nav.DONE_SCREEN
-import com.example.str3ky.ui.achievements.AchievementBanner
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -49,7 +48,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import java.util.Locale
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -57,9 +55,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
-import androidx.datastore.core.DataStore
-import androidx.datastore.preferences.core.Preferences
-import androidx.datastore.preferences.preferencesDataStore
 import com.example.str3ky.ui.snackbar.SnackbarController
 import com.example.str3ky.ui.snackbar.SnackbarEvent
 import javax.inject.Inject
@@ -74,12 +69,8 @@ import kotlinx.coroutines.flow.collectLatest
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.core.view.WindowCompat
 
-private const val USER_PREFERENCES_NAME = "user_preferences"
-private const val ACTION_EXPAND_FROM_PIP = "com.example.str3ky.ACTION_EXPAND_FROM_PIP"
-val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = USER_PREFERENCES_NAME)
+private const val ACTION_EXPAND_FROM_PIP = "com.toby1907.str3ky.ACTION_EXPAND_FROM_PIP"
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
@@ -88,8 +79,6 @@ class MainActivity : ComponentActivity() {
     @Inject
     lateinit var countdownTimerManager: CountdownTimerManager
 
-     // Track three states: not checked, granted, denied
-     private var permissionState by mutableStateOf<PermissionState>(PermissionState.NotChecked)
     // Compose-observed flag for PiP mode
     private var isInPip by mutableStateOf(false)
     // Handler + runnable to attempt PiP once the activity loses window focus
@@ -99,14 +88,38 @@ class MainActivity : ComponentActivity() {
     // Flow for sending PiP intents into Compose (e.g., expand action -> navigate to session)
     private val pipCommand = MutableSharedFlow<Intent>(replay = 1)
 
-    sealed class PermissionState {
-        object NotChecked : PermissionState()
-        object Granted : PermissionState()
-        object Denied : PermissionState()
-    }
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+        )
+
+        // Observe lifecycle once in onCreate to enter PiP when appropriate
+        lifecycle.addObserver(object : DefaultLifecycleObserver {
+            override fun onStop(owner: LifecycleOwner) {
+                super.onStop(owner)
+                try {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                        val inProgress = countdownTimerManager.sessionInProgress()
+                        if (inProgress) {
+                            enterPipMode()
+                        }
+                    }
+                } catch (_: Throwable) {
+                }
+            }
+        })
+
+        // Re-register reminders once on activity creation to recover from OEM process kills or updates.
+        lifecycleScope.launch(Dispatchers.IO) {
+            try {
+                goalRepository.rescheduleAllReminders()
+            } catch (e: Exception) {
+                Log.w("MainActivity", "Failed to reschedule reminders on launch: ${e.message}")
+            }
+        }
 
         val shouldRequestNotifications = intent.getBooleanExtra(GoalRepositoryImpl.EXTRA_REQUEST_POST_NOTIFICATIONS, false)
 
@@ -115,218 +128,126 @@ class MainActivity : ComponentActivity() {
                 val coroutineScope = rememberCoroutineScope()
 
                 val notificationPermissionLauncher = rememberLauncherForActivityResult(
-                     contract = ActivityResultContracts.RequestPermission(),
-                     onResult = { isGranted ->
-                         permissionState = if (isGranted) PermissionState.Granted else PermissionState.Denied
-                         if (!isGranted) {
-                             coroutineScope.launch {
+                    contract = ActivityResultContracts.RequestPermission(),
+                    onResult = { isGranted ->
+                        if (!isGranted) {
+                            coroutineScope.launch {
                                 SnackbarController.sendEvent(
                                     SnackbarEvent(
-                                        message = "Notification permission denied. Some features may not work.",
+                                        message = "Notifications are off. You can enable them anytime in Settings.",
                                     )
                                 )
-                             }
-                         }
-                     }
+                            }
+                        }
+                    }
                 )
 
                 LaunchedEffect(shouldRequestNotifications) {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    if (shouldRequestNotifications && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                         val permission = android.Manifest.permission.POST_NOTIFICATIONS
                         val currentStatus = ContextCompat.checkSelfPermission(applicationContext, permission)
-                        permissionState = if (currentStatus == PackageManager.PERMISSION_GRANTED) {
-                            PermissionState.Granted
-                        } else {
-                            PermissionState.Denied
-                        }
-                        if (shouldRequestNotifications && permissionState == PermissionState.Denied) {
+                        if (currentStatus != PackageManager.PERMISSION_GRANTED) {
                             notificationPermissionLauncher.launch(permission)
                         }
-                    } else {
-                        permissionState = PermissionState.Granted
                     }
                 }
 
-                // Observe lifecycle to enter PiP when appropriate
-                lifecycle.addObserver(object : DefaultLifecycleObserver {
-                    override fun onStop(owner: LifecycleOwner) {
-                        super.onStop(owner)
-                        // Only enter PiP on devices that support it and if a session is active
+                val navController = rememberNavController()
+
+                // Collect PiP commands from activity (e.g. expand action) and react
+                LaunchedEffect(Unit) {
+                    pipCommand.collectLatest { intentFromPip ->
                         try {
-                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                                val inProgress = countdownTimerManager.sessionInProgress()
-                                if (inProgress) {
-                                    enterPipMode()
-                                }
-                            }
-                        } catch (_: Throwable) {
-                        }
-                    }
-                })
+                            val gid = intentFromPip.getIntExtra("goalId", -1)
+                            val sess = intentFromPip.getIntExtra("sessionDuration", -1)
+                            Log.d("MainActivity", "PiP expand intent received: goalId=$gid sessionDuration=$sess action=${intentFromPip.action}")
 
-                when (permissionState) {
-                    PermissionState.NotChecked -> {
-                        // Show loading or nothing while checking
-                        Box(
-                            modifier = Modifier.fillMaxSize(),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            CircularProgressIndicator()
-                        }
-                    }
-                    PermissionState.Granted -> {
-                        // Show main app or compact PiP UI
-                        val navController = rememberNavController()
-
-                        // Ensure the activity draws behind system bars so we can control the status bar overlap
-                        LaunchedEffect(Unit) {
+                            var managerCompleted = false
                             try {
-                                WindowCompat.setDecorFitsSystemWindows(window, false)
-                            } catch (_: Throwable) { }
-                        }
-
-                        // Collect PiP commands from activity (e.g. expand action) and react
-                        LaunchedEffect(Unit) {
-                            pipCommand.collectLatest { intentFromPip ->
-                                try {
-                                    val gid = intentFromPip.getIntExtra("goalId", -1)
-                                    val sess = intentFromPip.getIntExtra("sessionDuration", -1)
-                                    Log.d("MainActivity", "PiP expand intent received: goalId=$gid sessionDuration=$sess action=${intentFromPip.action}")
-
-                                    // Decide whether to open the session screen or the done screen based on manager state.
-                                    // There is a possible race where the manager's completion fields are set slightly
-                                    // after the system sends the expand Intent. Poll briefly (up to ~1s) so we open the
-                                    // correct route when the session finished while in PiP.
-                                    var managerCompleted = false
-                                    try {
-                                        var completionAttempts = 0
-                                        while (completionAttempts < 10) {
-                                            managerCompleted = try {
-                                                countdownTimerManager.isCompleted.value || countdownTimerManager.lastFinishedAt.value != 0L || countdownTimerManager.currentPhase.value == Phase.COMPLETED
-                                            } catch (_: Throwable) {
-                                                false
-                                            }
-                                            if (managerCompleted) break
-                                            delay(100)
-                                            completionAttempts++
-                                        }
+                                var completionAttempts = 0
+                                while (completionAttempts < 10) {
+                                    managerCompleted = try {
+                                        countdownTimerManager.isCompleted.value || countdownTimerManager.lastFinishedAt.value != 0L || countdownTimerManager.currentPhase.value == Phase.COMPLETED
                                     } catch (_: Throwable) {
-                                        managerCompleted = false
+                                        false
                                     }
-
-                                    val sessionRoute = "$SESSION_SCREEN?goalId=${gid}&totalSessions=-1&sessionDuration=${sess}&progressDate=0"
-                                    val doneRoute = "$DONE_SCREEN?goalId=${gid}&sessionDuration=${sess}&progressDate=0"
-
-                                    // Wait until the NavController has initialized its graph/destination
-                                    var attempts = 0
-                                    while (navController.currentDestination == null && attempts < 50) {
-                                        delay(20)
-                                        attempts++
-                                    }
-
-                                    val routeToNavigate = if (managerCompleted) doneRoute else sessionRoute
-
-                                    // Try to resume the countdown if session is active but not running in-app.
-                                    // Only attempt resume if manager does not report completion.
-                                    try {
-                                        val inProgress = countdownTimerManager.sessionInProgress()
-                                        val isRunning = countdownTimerManager.timerState.value == TimerState.Running
-                                        Log.d("MainActivity", "Timer manager state: inProgress=$inProgress isRunning=$isRunning managerCompleted=$managerCompleted")
-                                        if (!managerCompleted && inProgress && !isRunning) {
-                                            Log.d("MainActivity", "Resuming countdown after expand")
-                                            countdownTimerManager.resumeCountdown { routeToOpen, popUp ->
-                                                try {
-                                                    Log.d("MainActivity", "resumeCountdown requested nav to $routeToOpen")
-                                                    navController.navigate(routeToOpen)
-                                                } catch (e: Throwable) {
-                                                    Log.w("MainActivity", "resumeCountdown navigation failed: ${e.message}")
-                                                }
-                                            }
-                                        }
-                                    } catch (resumeEx: Throwable) {
-                                        Log.w("MainActivity", "Failed to resume countdown on expand: ${resumeEx.message}")
-                                    }
-
-                                    // Navigate to the selected route (session or done)
-                                    try {
-                                        Log.d("MainActivity", "Navigating to route: $routeToNavigate (attempts=$attempts) managerCompleted=$managerCompleted")
-                                        navController.navigate(routeToNavigate) {
-                                            launchSingleTop = true
-                                            popUpTo(MAIN_SCREEN) { inclusive = false }
-                                            restoreState = true
-                                        }
-                                        Log.d("MainActivity", "Navigation requested to $routeToNavigate")
-                                    } catch (navEx: Throwable) {
-                                        Log.w("MainActivity", "Navigation to route failed: ${navEx.message}")
-                                        try {
-                                            navController.navigate(routeToNavigate)
-                                            Log.d("MainActivity", "Fallback navigation requested to $routeToNavigate")
-                                        } catch (fallbackEx: Throwable) {
-                                            Log.e("MainActivity", "Both navigation attempts failed: ${fallbackEx.message}")
-                                        }
-                                    }
-                                 } catch (e: Throwable) {
-                                     Log.w("MainActivity", "Error handling PiP expand intent: ${e.message}")
-                                 }
-                             }
-                         }
-                         if (isInPip) {
-                             // Compact PiP content: show current time left
-                             val timeLeft by countdownTimerManager.timeLeftInMillisFlow.collectAsState()
-                             val currentPhase by countdownTimerManager.currentPhase.collectAsState()
-                             val target by countdownTimerManager.currentTimeTargetInMillisFlow.collectAsState()
-                             PiPMiniPlayer(timeLeftMillis = timeLeft, targetMillis = target, phase = currentPhase)
-                         } else {
-                             Scaffold { innerPadding ->
-                                 // Main app content: achievement banner at top, nav host below
-                                 Box(
-                                     modifier = Modifier
-                                         .fillMaxSize()
-                                         // Respect system bars while drawing behind them, and apply Scaffold padding
-                                         .padding(innerPadding)
-                                 ) {
-                                     Column(
-                                         modifier = Modifier
-                                             .fillMaxSize()
-                                             .statusBarsPadding() // Push content below the status bar while background still extends behind it
-                                     ) {
-                                         AchievementBanner()
-                                         MyAppNavHost(
-                                             navController = navController,
-                                             modifier = Modifier.weight(1f)
-                                         )
-                                     }
-                                     // No manual PiP button: PiP is entered automatically when the user leaves the app
-                                     // (onUserLeaveHint/onPause/onWindowFocusChanged handle automatic PiP entry).
-                                  }
-                              }
-                         }
-
-                         // Re-register reminders on app launch to recover from OEM process kills, app updates,
-                         // or previously missed schedule operations. PendingIntent identities keep this idempotent.
-                         lifecycleScope.launch(Dispatchers.IO) {
-                              try {
-                                  goalRepository.rescheduleAllReminders()
-                              } catch (e: Exception) {
-                                  Log.w("MainActivity", "Failed to reschedule reminders on launch: ${e.message}")
-                              }
-                         }
-                    }
-                    PermissionState.Denied -> {
-                        // Show permission request UI
-                        Column(
-                            modifier = Modifier.fillMaxSize().padding(16.dp),
-                            verticalArrangement = Arrangement.Center,
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
-                            Text("Please grant notification permission to proceed.")
-                            Button(onClick = {
-                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                    notificationPermissionLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                                    if (managerCompleted) break
+                                    delay(100)
+                                    completionAttempts++
                                 }
-                            }) {
-                                Text("Grant Permission")
+                            } catch (_: Throwable) {
+                                managerCompleted = false
                             }
+
+                            val sessionRoute = "$SESSION_SCREEN?goalId=${gid}&totalSessions=-1&sessionDuration=${sess}&progressDate=0"
+                            val doneRoute = "$DONE_SCREEN?goalId=${gid}&sessionDuration=${sess}&progressDate=0"
+
+                            var attempts = 0
+                            while (navController.currentDestination == null && attempts < 50) {
+                                delay(20)
+                                attempts++
+                            }
+
+                            val routeToNavigate = if (managerCompleted) doneRoute else sessionRoute
+
+                            try {
+                                val inProgress = countdownTimerManager.sessionInProgress()
+                                val isRunning = countdownTimerManager.timerState.value == TimerState.Running
+                                Log.d("MainActivity", "Timer manager state: inProgress=$inProgress isRunning=$isRunning managerCompleted=$managerCompleted")
+                                if (!managerCompleted && inProgress && !isRunning) {
+                                    Log.d("MainActivity", "Resuming countdown after expand")
+                                    countdownTimerManager.resumeCountdown { routeToOpen, _ ->
+                                        try {
+                                            Log.d("MainActivity", "resumeCountdown requested nav to $routeToOpen")
+                                            navController.navigate(routeToOpen)
+                                        } catch (e: Throwable) {
+                                            Log.w("MainActivity", "resumeCountdown navigation failed: ${e.message}")
+                                        }
+                                    }
+                                }
+                            } catch (resumeEx: Throwable) {
+                                Log.w("MainActivity", "Failed to resume countdown on expand: ${resumeEx.message}")
+                            }
+
+                            try {
+                                Log.d("MainActivity", "Navigating to route: $routeToNavigate (attempts=$attempts) managerCompleted=$managerCompleted")
+                                navController.navigate(routeToNavigate) {
+                                    launchSingleTop = true
+                                    popUpTo(MAIN_SCREEN) { inclusive = false }
+                                    restoreState = true
+                                }
+                                Log.d("MainActivity", "Navigation requested to $routeToNavigate")
+                            } catch (navEx: Throwable) {
+                                Log.w("MainActivity", "Navigation to route failed: ${navEx.message}")
+                                try {
+                                    navController.navigate(routeToNavigate)
+                                    Log.d("MainActivity", "Fallback navigation requested to $routeToNavigate")
+                                } catch (fallbackEx: Throwable) {
+                                    Log.e("MainActivity", "Both navigation attempts failed: ${fallbackEx.message}")
+                                }
+                            }
+                        } catch (e: Throwable) {
+                            Log.w("MainActivity", "Error handling PiP expand intent: ${e.message}")
+                        }
+                    }
+                }
+
+                if (isInPip) {
+                    val timeLeft by countdownTimerManager.timeLeftInMillisFlow.collectAsState()
+                    val currentPhase by countdownTimerManager.currentPhase.collectAsState()
+                    val target by countdownTimerManager.currentTimeTargetInMillisFlow.collectAsState()
+                    PiPMiniPlayer(timeLeftMillis = timeLeft, targetMillis = target, phase = currentPhase)
+                } else {
+                    Scaffold { innerPadding ->
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(innerPadding)
+                        ) {
+                            MyAppNavHost(
+                                navController = navController,
+                                modifier = Modifier.fillMaxSize()
+                            )
                         }
                     }
                 }

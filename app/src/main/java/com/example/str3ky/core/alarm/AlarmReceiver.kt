@@ -28,21 +28,26 @@ class AlarmReceiver : BroadcastReceiver() {
         val progressDate = intent.getLongExtra(GoalRepositoryImpl.PROGRESS_DATE_EXTRA, 0L)
         if (goalId == -1) return
         createNotificationChannel(context)
-        val notification = createNotification(context, goalId, progressDate)
         val notificationManager = NotificationManagerCompat.from(context)
         if (!notificationManager.areNotificationsEnabled()) {
-            val permissionIntent = Intent(context, MainActivity::class.java).apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                putExtra("request_post_notifications", true)
-            }
-            context.startActivity(permissionIntent)
+            Log.d("AlarmReceiver", "Notifications disabled; skipping reminder for goalId=$goalId")
             return
         }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            androidx.core.content.ContextCompat.checkSelfPermission(
+                context,
+                android.Manifest.permission.POST_NOTIFICATIONS
+            ) != android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) {
+            Log.d("AlarmReceiver", "POST_NOTIFICATIONS not granted; skipping reminder for goalId=$goalId")
+            return
+        }
+        val notification = createNotification(context, goalId, progressDate)
         notificationManager.notify(goalId, notification.build())
     }
 
     private fun createNotification(context: Context, goalId: Int, progressDate: Long): NotificationCompat.Builder {
-        val deepLink = Uri.parse("myapp://progressscreen?goalId=${goalId}&progressDate=$progressDate")
+        val deepLink = Uri.parse("str3ky://progressscreen?goalId=${goalId}&progressDate=$progressDate")
         val openTimerIntent = Intent(
             Intent.ACTION_VIEW,
             deepLink,

@@ -3,7 +3,7 @@ package com.example.str3ky.ui.achievements
 import com.example.str3ky.R
 import com.example.str3ky.data.Achievement
 import com.example.str3ky.data.User
-import com.florianwalther.incentivetimer.core.ui.IconKey
+import com.example.str3ky.ui.components.IconKey
 
 data class AchievementDefinition(
     val id: String,

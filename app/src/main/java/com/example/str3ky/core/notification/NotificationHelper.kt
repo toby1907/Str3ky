@@ -1,4 +1,4 @@
-package com.florianwalther.incentivetimer.core.notification
+package com.example.str3ky.core.notification
 
 import androidx.core.app.NotificationCompat
 import com.example.str3ky.data.CountdownTimerManager
@@ -23,6 +23,7 @@ interface NotificationHelper {
         timeLeftInMillis: Long,
         focusCompleted: Int = 0,
         breakCompleted: Int = 0,
+        totalSessions: Int = 1,
     )
 
     fun showTimerCompletedNotification(finishedPhase: CountdownTimerManager.Phase,goalId: Int, progressDate: Long,sessionDuration: Long)

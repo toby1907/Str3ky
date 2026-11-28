@@ -10,7 +10,7 @@ import com.example.str3ky.data.Goal
 import com.example.str3ky.data.User
 import com.example.str3ky.repository.GoalRepository
 import com.example.str3ky.repository.UserRepository
-import com.florianwalther.incentivetimer.core.ui.IconKey
+import com.example.str3ky.ui.components.IconKey
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow

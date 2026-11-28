@@ -1,17 +1,18 @@
 package com.example.str3ky.core.alarm
 
+import android.app.AlarmManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import dagger.hilt.android.AndroidEntryPoint
-import javax.inject.Inject
+import android.os.Build
+import android.util.Log
 import com.example.str3ky.repository.GoalRepositoryImpl
-import com.example.str3ky.data.Goal
-import com.example.str3ky.data.DayProgress
-import com.example.str3ky.repository.UserRepositoryImpl
+import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import javax.inject.Inject
 
 @AndroidEntryPoint
 class BootReceiver : BroadcastReceiver() {
@@ -20,26 +21,22 @@ class BootReceiver : BroadcastReceiver() {
     lateinit var goalRepository: GoalRepositoryImpl
 
     override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action != Intent.ACTION_BOOT_COMPLETED) return
-        CoroutineScope(Dispatchers.IO).launch {
-            goalRepository.rescheduleAllReminders()
+        val action = intent.action ?: return
+        val isSupportedAction = action == Intent.ACTION_BOOT_COMPLETED ||
+            action == Intent.ACTION_MY_PACKAGE_REPLACED ||
+            (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                action == AlarmManager.ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED)
+        if (!isSupportedAction) return
+
+        val pendingResult = goAsync()
+        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+            try {
+                goalRepository.rescheduleAllReminders()
+            } catch (e: Exception) {
+                Log.w("BootReceiver", "Failed to reschedule reminders on $action: ${e.message}")
+            } finally {
+                pendingResult.finish()
+            }
         }
     }
 }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-

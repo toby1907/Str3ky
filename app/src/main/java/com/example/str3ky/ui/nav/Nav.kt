@@ -21,12 +21,13 @@ import com.example.str3ky.ui.notifications.NotificationHelpScreen
 import com.example.str3ky.ui.progress.ProgressScreen
 import com.example.str3ky.ui.session.SessionScreen
 import com.example.str3ky.ui.session.SessionSettingsScreen
+import com.example.str3ky.ui.settings.SettingsScreen
 
 
-const val MY_URI = "myapp://donescreen?goalId={goalId}&sessionDuration={sessionDuration}&progressDate={progressDate}" // TODO: Update me
-const val MY_URI_SESSION_SCREEN ="myapp://sessionscreen?goalId={goalId}&totalSessions={totalSessions}&sessionDuration={sessionDuration}&progressDate={progressDate}"
-//const val MY_URI_SESSION_SCREEN ="myapp://sessionscreen"
-const val MY_URI_PROGRESS_SCREEN ="myapp://progressscreen?goalId={goalId}"
+const val MY_URI = "str3ky://donescreen?goalId={goalId}&sessionDuration={sessionDuration}&progressDate={progressDate}"
+const val MY_URI_SESSION_SCREEN = "str3ky://sessionscreen?goalId={goalId}&totalSessions={totalSessions}&sessionDuration={sessionDuration}&progressDate={progressDate}"
+const val MY_URI_PROGRESS_SCREEN = "str3ky://progressscreen?goalId={goalId}&progressDate={progressDate}"
+const val MY_URI_ACHIEVEMENTS_SCREEN = "str3ky://achievements_screen"
 const val MY_ARG = "sessionCompleted"
 @Composable
 fun rememberAppNavState(
@@ -210,15 +211,22 @@ fun MyAppNavHost(
             CompletedScreen(sessionDuration = sessionDuration, nav = appState.navController)
         }
         composable(
-           route = ACHIEVEMENTS_SCREEN ,
-
-        ){
-          AchievementScreen(navController = appState.navController)
-
+            route = ACHIEVEMENTS_SCREEN,
+            deepLinks = listOf(
+                navDeepLink {
+                    uriPattern = MY_URI_ACHIEVEMENTS_SCREEN
+                }
+            )
+        ) {
+            AchievementScreen(navController = appState.navController)
         }
 
-        composable(route = "notifications_help") {
+        composable(route = NOTIFICATIONS_HELP_SCREEN) {
             NotificationHelpScreen(nav = appState.navController)
+        }
+
+        composable(route = SETTINGS_SCREEN) {
+            SettingsScreen(nav = appState.navController)
         }
     }
 

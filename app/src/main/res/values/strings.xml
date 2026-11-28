@@ -38,6 +38,25 @@
     <string name="notifications_permission_open_settings">"Notifications are blocked. Open the app's notification settings to enable notifications."</string>
     <string name="open_settings">Open settings</string>
     <string name="cancel">Cancel</string>
+
+    <!-- Settings screen strings -->
+    <string name="settings_title">Settings</string>
+    <string name="navigate_back">Back</string>
+    <string name="settings_permissions_section">Permissions &amp; Reminders</string>
+    <string name="settings_notifications_title">Notifications</string>
+    <string name="settings_notifications_description">Required for live timer controls, session completion alerts, and goal reminders.</string>
+    <string name="settings_status_enabled">Enabled</string>
+    <string name="settings_status_disabled">Disabled</string>
+    <string name="settings_manage">Manage</string>
+    <string name="settings_exact_alarms_title">Exact Reminders</string>
+    <string name="settings_exact_alarms_exact">Exact timing allowed</string>
+    <string name="settings_exact_alarms_approximate">Approximate timing (fallback)</string>
+    <string name="settings_exact_alarms_description">Allows goal reminders to fire right on time even in battery-saving mode.</string>
+    <string name="settings_about_section">About</string>
+    <string name="settings_privacy_policy">Privacy Policy</string>
+    <string name="settings_privacy_policy_subtitle">All data stays on your device</string>
+    <string name="settings_app_version">Version</string>
+    <string name="privacy_policy_url" translatable="false">https://github.com/toby1907/Str3ky/blob/main/PRIVACY_POLICY.md</string>
 </resources>
 
 

@@ -1,21 +1,34 @@
-# Add project specific ProGuard rules here.
-# You can control the set of applied configuration files using the
-# proguardFiles setting in build.gradle.
-#
-# For more details, see
-#   http://developer.android.com/guide/developing/tools/proguard.html
+# Str3ky ProGuard / R8 Rules
 
-# If your project uses WebView with JS, uncomment the following
-# and specify the fully qualified class name to the JavaScript interface
-# class:
-#-keepclassmembers class fqcn.of.javascript.interface.for.webview {
-#   public *;
-#}
+# Keep line numbers & source file names for Play Console stack trace deobfuscation
+-keepattributes SourceFile,LineNumberTable
+-renamesourcefileattribute SourceFile
 
-# Uncomment this to preserve the line number information for
-# debugging stack traces.
-#-keepattributes SourceFile,LineNumberTable
+# Required by Gson for generic TypeToken deserialization
+-keepattributes Signature
+-keepattributes *Annotation*
+-keepattributes EnclosingMethod
+-keepattributes InnerClasses
 
-# If you keep the line number information, uncomment this to
-# hide the original source file name.
-#-renamesourcefileattribute SourceFile
+# Keep Room entities & Gson-serialized data models/enums so R8 does not rename JSON fields
+-keep class com.example.str3ky.data.Goal { *; }
+-keep class com.example.str3ky.data.User { *; }
+-keep class com.example.str3ky.data.DayProgress { *; }
+-keep class com.example.str3ky.data.Achievement { *; }
+-keep class com.example.str3ky.data.Duration { *; }
+-keep class com.example.str3ky.data.OccurrenceSelection { *; }
+-keep enum com.example.str3ky.data.Occurrence { *; }
+-keep enum com.example.str3ky.data.DayOfWeek { *; }
+-keep enum com.example.str3ky.ui.components.IconKey { *; }
+-keep enum com.example.str3ky.data.CountdownTimerManager$Phase { *; }
+
+# Keep Gson TypeToken subclasses
+-keep class com.google.gson.reflect.TypeToken { *; }
+-keep class * extends com.google.gson.reflect.TypeToken
+
+# Strip verbose/debug/info logs from release builds
+-assumenosideeffects class android.util.Log {
+    public static int v(...);
+    public static int d(...);
+    public static int i(...);
+}

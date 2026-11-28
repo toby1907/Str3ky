@@ -1,4 +1,4 @@
-package com.florianwalther.incentivetimer.core.notification
+package com.example.str3ky.core.notification
 
 import android.Manifest
 import android.app.PendingIntent
@@ -14,13 +14,6 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.net.toUri
 import com.example.str3ky.MainActivity
 import com.example.str3ky.R
-import com.example.str3ky.core.notification.EXTRA_POMODORO_PHASE
-import com.example.str3ky.core.notification.EXTRA_TIMER_RUNNING
-import com.example.str3ky.core.notification.EXTRA_TIME_LEFT_IN_MILLIS
-import com.example.str3ky.core.notification.EXTRA_FOCUS_COMPLETED
-import com.example.str3ky.core.notification.EXTRA_BREAK_COMPLETED
-
-import com.example.str3ky.core.notification.TimerNotificationBroadcastReceiver
 import com.example.str3ky.core.notification.TimerService.Companion.EXTRA_GOAL_ID
 import com.example.str3ky.data.CountdownTimerManager
 import com.example.str3ky.data.Achievement
@@ -65,7 +58,7 @@ class DefaultNotificationHelper @Inject constructor(
         breakCompleted: Int
     ) {
         Log.d(TAG, "updateTimerServiceNotification: phase=$currentPhase timeLeft=$timeLeftInMillis goalId=$goalId totalSessions=$totalSessions focusCompleted=$focusCompleted breakCompleted=$breakCompleted")
-        val deepLink = ("myapp://sessionscreen?goalId=${goalId}&totalSessions=${totalSessions}&sessionDuration=${sessionDuration}&progressDate=${progressDate}").toUri()
+        val deepLink = ("str3ky://sessionscreen?goalId=${goalId}&totalSessions=${totalSessions}&sessionDuration=${sessionDuration}&progressDate=${progressDate}").toUri()
         val openTimerIntent = Intent(
             Intent.ACTION_VIEW,
             deepLink,
@@ -126,6 +119,7 @@ class DefaultNotificationHelper @Inject constructor(
         timeLeftInMillis: Long,
         focusCompleted: Int,
         breakCompleted: Int,
+        totalSessions: Int,
     ) {
         // Do not show resume when completed
         if (currentPhase == CountdownTimerManager.Phase.COMPLETED) return
@@ -138,10 +132,17 @@ class DefaultNotificationHelper @Inject constructor(
             breakCompleted = breakCompleted
         )
 
-        // Short paused title similar to running title
+        val safeTotalSessions = totalSessions.coerceAtLeast(1)
+        val safeTotalBreaks = (safeTotalSessions - 1).coerceAtLeast(1)
         val pausedTitle = when (currentPhase) {
-            CountdownTimerManager.Phase.FOCUS_SESSION -> "Focus ${focusCompleted + 1}/${totalSessionsPlaceholder()}"
-            CountdownTimerManager.Phase.BREAK -> "Break ${breakCompleted + 1}/${Math.max(1, totalSessionsPlaceholder()-1)}"
+            CountdownTimerManager.Phase.FOCUS_SESSION -> {
+                val idx = (focusCompleted + 1).coerceIn(1, safeTotalSessions)
+                "Focus $idx/$safeTotalSessions (${applicationContext.getString(R.string.paused)})"
+            }
+            CountdownTimerManager.Phase.BREAK -> {
+                val idx = (breakCompleted + 1).coerceIn(1, safeTotalBreaks)
+                "Break $idx/$safeTotalBreaks (${applicationContext.getString(R.string.paused)})"
+            }
             else -> currentPhase.name + " (" + applicationContext.getString(R.string.paused) + ")"
         }
 
@@ -220,11 +221,13 @@ class DefaultNotificationHelper @Inject constructor(
             }
         }
 
-        val deepLink = ("myapp://donescreen?goalId=$goalId&sessionDuration=$sessionDuration&progressDate=$progressDate").toUri()
+        val deepLink = ("str3ky://donescreen?goalId=$goalId&sessionDuration=$sessionDuration&progressDate=$progressDate").toUri()
 
         val openTimerIntent = Intent(
             Intent.ACTION_VIEW,
-            deepLink
+            deepLink,
+            applicationContext,
+            MainActivity::class.java
         )
         val openTimerPendingIntent = PendingIntent.getActivity(
             applicationContext, 0, openTimerIntent, pendingIntentFlags
@@ -254,7 +257,7 @@ class DefaultNotificationHelper @Inject constructor(
         val title = applicationContext.getString(R.string.reward_unlocked)
         val text = achievement.name
 
-        val deepLink = ("myapp://achievements_screen").toUri()
+        val deepLink = ("str3ky://achievements_screen").toUri()
         val openAchievementIntent = Intent(
             Intent.ACTION_VIEW,
             deepLink,
@@ -322,8 +325,8 @@ class DefaultNotificationHelper @Inject constructor(
             REWARD_UNLOCKED_CHANNEL_ID,
             NotificationManagerCompat.IMPORTANCE_HIGH
         )
-            .setName(applicationContext.getString(R.string.reward_unlocked))
-            .setDescription(applicationContext.getString(R.string.timer_completed_channel_description))
+            .setName(applicationContext.getString(R.string.reward_unlocked_channel_name))
+            .setDescription(applicationContext.getString(R.string.reward_unlocked_channel_description))
             .build()
 
         notificationManager.createNotificationChannelsCompat(
@@ -333,12 +336,6 @@ class DefaultNotificationHelper @Inject constructor(
                 rewardUnlockedChannel,
             )
         )
-    }
-
-    // Temporary placeholder helper to avoid changing signatures for callers that don't provide totals
-    private fun totalSessionsPlaceholder(): Int {
-        // We're unable to access totalSessions in this method signature; default to 1 to avoid division by zero
-        return 1
     }
 }
 

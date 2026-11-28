@@ -9,8 +9,8 @@ import com.example.str3ky.theme.LightGreen
 import com.example.str3ky.theme.RedOrange
 import com.example.str3ky.theme.RedPink
 import com.example.str3ky.theme.Violet
-import com.florianwalther.incentivetimer.core.ui.IconKey
-import com.florianwalther.incentivetimer.core.ui.defaultRewardIconKey
+import com.example.str3ky.ui.components.IconKey
+import com.example.str3ky.ui.components.defaultRewardIconKey
 import java.time.DayOfWeek
 
 @Entity(tableName = "goal")

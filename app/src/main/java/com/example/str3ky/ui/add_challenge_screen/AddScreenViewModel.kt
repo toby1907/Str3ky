@@ -143,14 +143,10 @@ class AddScreenViewModel @Inject constructor(
 
         }
         viewModelScope.launch {
-
-            val user = userRepository.getUser().first()
-            if (user.isNotEmpty()) {
-                if (user[0].id != null) {
-                    userId.value = user[0].id!!
-                }
+            val user = userRepository.ensureDefaultUser()
+            user.id?.let { id ->
+                userId.value = id
             }
-
         }
     }
 

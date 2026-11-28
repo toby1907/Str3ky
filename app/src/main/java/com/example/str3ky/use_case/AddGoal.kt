@@ -11,7 +11,7 @@ class AddGoal(
     @Throws(InvalidGoalException::class)
     suspend operator fun invoke(goal: Goal) {
         if (goal.title.isBlank()) {
-            throw InvalidGoalException("The title of the note can't be empty.")
+            throw InvalidGoalException("The challenge title can't be empty.")
         }
         repository.save(goal) { goalId ->
             goal.id = goalId

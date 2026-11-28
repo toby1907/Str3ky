@@ -65,6 +65,22 @@ class UserRepositoryImpl @Inject constructor(private val userDao: UserDao) : Use
             actuallyToAdd
         }
     }
+
+    override suspend fun ensureDefaultUser(): User {
+        return mutex.withLock {
+            val existing = userDao.getUser().first().firstOrNull()
+            if (existing != null && existing.id != null) {
+                return@withLock existing
+            }
+            val defaultUser = User(
+                totalHoursSpent = 0.0,
+                achievementsUnlocked = emptyList(),
+                longestStreak = 0
+            )
+            val insertedId = userDao.insertUser(defaultUser)
+            defaultUser.copy(id = insertedId.toInt())
+        }
+    }
 }
 
 

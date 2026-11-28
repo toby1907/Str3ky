@@ -63,15 +63,13 @@ object AppModule {
 
     @Provides
     @Singleton
-    fun provideGoalRepository(goalDao: GoalDao, @ApplicationContext context: Context): GoalRepository {
-        return com.example.str3ky.repository.GoalRepositoryImpl(goalDao, context)
+    fun provideGoalRepositoryImpl(goalDao: GoalDao, @ApplicationContext context: Context): GoalRepositoryImpl {
+        return GoalRepositoryImpl(goalDao, context)
     }
 
     @Provides
     @Singleton
-    fun provideGoalRepositoryImpl(goalDao: GoalDao, @ApplicationContext context: Context): GoalRepositoryImpl {
-        return com.example.str3ky.repository.GoalRepositoryImpl(goalDao, context)
-    }
+    fun provideGoalRepository(impl: GoalRepositoryImpl): GoalRepository = impl
 
     @Provides
     @Singleton
@@ -87,7 +85,7 @@ object AppModule {
 
     @Provides
     @Singleton
-    fun provideGoalUseCases(repository: com.example.str3ky.repository.GoalRepositoryImpl): GoalUseCases {
+    fun provideGoalUseCases(repository: GoalRepositoryImpl): GoalUseCases {
         return GoalUseCases(
             getGoals = GetGoals(repository),
             deleteGoal = DeleteGoal(repository),
@@ -97,7 +95,7 @@ object AppModule {
 
     @Provides
     @Singleton
-    fun provideNotificationAdapter(helper: com.florianwalther.incentivetimer.core.notification.DefaultNotificationHelper): com.example.str3ky.core.notification.NotificationAdapter {
+    fun provideNotificationAdapter(helper: com.example.str3ky.core.notification.DefaultNotificationHelper): com.example.str3ky.core.notification.NotificationAdapter {
         return com.example.str3ky.core.notification.DefaultNotificationAdapter(helper)
     }
 

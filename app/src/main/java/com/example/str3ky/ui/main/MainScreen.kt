@@ -89,6 +89,7 @@ import com.example.str3ky.ui.main.components.EmptyChallengesState
 import com.example.str3ky.ui.main.components.OrderSection
 import com.example.str3ky.ui.nav.ACHIEVEMENTS_SCREEN
 import com.example.str3ky.ui.nav.PROGRESS_SCREEN
+import com.example.str3ky.ui.nav.SETTINGS_SCREEN
 import com.example.str3ky.ui.add_challenge_screen.AddScreenViewModel
 import com.example.str3ky.ui.add_challenge_screen.InlineAddChallengeSheet
 import com.example.str3ky.ui.add_challenge_screen.UiEvent
@@ -116,27 +117,8 @@ fun HomeScreen(
     val state = viewModel.state.value
     val addViewModel: AddScreenViewModel = hiltViewModel()
     val scope = rememberCoroutineScope()
-    val view = LocalView.current
     var showInlineAddSheet by remember { mutableStateOf(false) }
     var goalPendingDeletion by remember { mutableStateOf<Goal?>(null) }
-    // Read the theme color in composable scope and reuse in SideEffect
-    val primaryContainerColor = MaterialTheme.colorScheme.primaryContainer
-    val backgroundColor = MaterialTheme.colorScheme.background
-    val opaque = primaryContainerColor.copy(alpha = 1f)
-    if (!view.isInEditMode) {
-        SideEffect {
-            (view.context as? Activity)?.window?.apply {
-                // Draw behind system bars so the TopAppBar background can cover the status bar area
-                try { WindowCompat.setDecorFitsSystemWindows(this, false) } catch (_: Throwable) {}
-                statusBarColor = backgroundColor.toArgb()
-                // Match the window background to the app bar color to avoid any visible seam
-                try { setBackgroundDrawable(ColorDrawable(opaque.toArgb())) } catch (_: Throwable) {}
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                    try { setStatusBarContrastEnforced(false) } catch (_: Throwable) {}
-                }
-            }
-        }
-    }
     val achievementVM: AchievementViewModel = hiltViewModel()
     val unseen by achievementVM.unseenCount.collectAsState()
 
@@ -251,7 +233,7 @@ fun HomeScreen(
                                 text = { Text("Settings") },
                                 onClick = {
                                     menuExpanded = false
-                                    // TODO: Navigate to settings
+                                    navController.navigate(SETTINGS_SCREEN)
                                 },
                                 leadingIcon = {
                                     Icon(

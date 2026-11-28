@@ -2,7 +2,6 @@ package com.example.str3ky.core.notification
 
 import com.example.str3ky.data.Achievement
 import com.example.str3ky.data.CountdownTimerManager
-import com.florianwalther.incentivetimer.core.notification.DefaultNotificationHelper
 import javax.inject.Inject
 
 class DefaultNotificationAdapter @Inject constructor(
