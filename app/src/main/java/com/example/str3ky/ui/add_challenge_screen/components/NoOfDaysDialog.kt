@@ -1,31 +1,39 @@
 package com.example.str3ky.ui.add_challenge_screen.components
 
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.material3.Card
-import androidx.compose.material3.RadioButton
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MaterialTheme.colorScheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import com.example.str3ky.data.Goal
 import com.example.str3ky.ui.add_challenge_screen.AddScreenViewModel
+
+private val DaysGold = Color(0xFFD9C76F)
+private val DaysInk = Color(0xFF15130B)
+private val DaysCardBg = Color(0xFF211F16)
+private val DaysSubtle = Color(0xFF17150E)
 
 @Composable
 fun NoOfDaysDialog(
@@ -33,84 +41,97 @@ fun NoOfDaysDialog(
     onCancel: () -> Unit,
     onOk: () -> Unit
 ) {
-    val (selectedOption, onOptionSelected) = remember { mutableIntStateOf(30) }
+    val selectedDays = viewModel.noOfDays.value.noOfDays
 
-    // A dialog with a custom content
     Dialog(onDismissRequest = onCancel) {
-        // Use a card as the content of the dialog
-        Card(
-            modifier = Modifier
-                .padding(16.dp)
-                .size(width = 280.dp, height = 400.dp)
-
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(24.dp),
+            color = DaysCardBg,
+            border = BorderStroke(1.dp, DaysGold.copy(alpha = 0.28f)),
+            tonalElevation = 8.dp
         ) {
-            // Add your UI elements here
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(16.dp)
+                    .padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                Text(text = "Select for how long the challenge will be for:")
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = "Challenge Length",
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontWeight = FontWeight.Bold,
+                            color = colorScheme.onSurface
+                        )
+                    )
+                    IconButton(
+                        onClick = onCancel,
+                        modifier = Modifier.size(32.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Close,
+                            contentDescription = "Close",
+                            tint = colorScheme.onSurface.copy(alpha = 0.75f),
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                }
 
-                    Goal.no_of_days.forEach { no ->
-                        Column(Modifier.selectableGroup()) {
-
-                            Row(
-                                Modifier
-                                    .fillMaxWidth()
-                                    .height(56.dp)
-                                    .selectable(
-                                        selected = (no == viewModel.noOfDays.value.noOfDays),
-                                        onClick = {
-                                            onOptionSelected(no)
-                                            viewModel.onNoOfDaysSelected(no)
-                                        },
-                                        role = Role.RadioButton
-                                    ),
-                                horizontalArrangement = Arrangement.Start,
-                                verticalAlignment = Alignment.CenterVertically
-
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Goal.no_of_days.forEach { days ->
+                        val isSelected = days == selectedDays
+                        Surface(
+                            onClick = { viewModel.onNoOfDaysSelected(days) },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(46.dp),
+                            shape = RoundedCornerShape(12.dp),
+                            color = if (isSelected) DaysGold else DaysSubtle,
+                            border = BorderStroke(
+                                1.dp,
+                                if (isSelected) DaysGold else colorScheme.onSurface.copy(alpha = 0.12f)
                             )
-                            {
-                                RadioButton(
-                                    selected = (no == viewModel.noOfDays.value.noOfDays),
-                                    onClick = null // null recommended for accessibility with screenreaders
-                                )
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp),
+                                contentAlignment = Alignment.CenterStart
+                            ) {
                                 Text(
-                                    text = if (no == 1) "$no day" else "$no days",
-                                    modifier = Modifier.clickable {
-                                        viewModel.onNoOfDaysSelected(no)
-
-                                    }
+                                    text = "$days days",
+                                    style = MaterialTheme.typography.titleSmall.copy(
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                        color = if (isSelected) DaysInk else colorScheme.onSurface
+                                    )
                                 )
                             }
-
-                        }
-
-                    }
-                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End)   {
-                        TextButton(onClick = { onOk() }) {
-                            Text(text = "Ok")
                         }
                     }
+                }
 
-
+                Button(
+                    onClick = onOk,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(46.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = DaysGold,
+                        contentColor = DaysInk
+                    )
+                ) {
+                    Text(
+                        text = "Done",
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
+                    )
+                }
             }
         }
     }
 }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-

@@ -73,6 +73,7 @@ class AddScreenViewModel @Inject constructor(
     private val _noOfDays = mutableStateOf(GoalScreenState())
     private val _selectedDays = mutableStateOf(defaultSelectedDays)
     private  val _description = mutableStateOf(GoalScreenState())
+    private val _isEditing = mutableStateOf(false)
 
 
     val goalName: State<GoalScreenState> = _goalName
@@ -89,6 +90,7 @@ class AddScreenViewModel @Inject constructor(
     val selectedDays: State<List<String>> = _selectedDays
     val description: State<GoalScreenState> = _description
     val durationInfo: State<GoalScreenState> = _durationInfo
+    val isEditing: State<Boolean> = _isEditing
 
 
     private var recentlyGoal: Goal? = null
@@ -403,6 +405,7 @@ class AddScreenViewModel @Inject constructor(
 
     fun beginEdit(goal: Goal) {
         currentGoalId = goal.id
+        _isEditing.value = goal.id != null
         _goalState.value = _goalState.value.copy(goal = goal)
         _goalName.value = _goalName.value.copy(goalName = goal.title)
         _description.value = _description.value.copy(description = goal.description)
@@ -422,6 +425,16 @@ class AddScreenViewModel @Inject constructor(
         _noOfDays.value = _noOfDays.value.copy(noOfDays = goal.noOfDays)
         _durationInfo.value = _durationInfo.value.copy(durationInfo = goal.durationInfo)
         userId.value = goal.userId
+    }
+
+    fun clearAlarmTime() {
+        _alarmTime.value = _alarmTime.value.copy(alarmTime = null)
+    }
+
+    fun setFocusDurationMinutes(minutes: Int) {
+        _focusTime.value = _focusTime.value.copy(
+            focusTime = minutesToMilliseconds(minutes.coerceIn(0, 240))
+        )
     }
 
     fun showSnackbar() {
@@ -448,6 +461,7 @@ class AddScreenViewModel @Inject constructor(
 
     fun resetDraft() {
         currentGoalId = null
+        _isEditing.value = false
         _goalName.value = _goalName.value.copy(goalName = "")
         _description.value = _description.value.copy(description = "")
         _frequency.value = _frequency.value.copy(frequency = defaultFrequency)
