@@ -56,7 +56,7 @@
     <string name="settings_privacy_policy">Privacy Policy</string>
     <string name="settings_privacy_policy_subtitle">All data stays on your device</string>
     <string name="settings_app_version">Version</string>
-    <string name="privacy_policy_url" translatable="false">https://github.com/toby1907/Str3ky/blob/main/PRIVACY_POLICY.md</string>
+    <string name="privacy_policy_url" translatable="false">https://github.com/toby1907/Str3ky/blob/master/PRIVACY_POLICY.md</string>
 </resources>
 
 
