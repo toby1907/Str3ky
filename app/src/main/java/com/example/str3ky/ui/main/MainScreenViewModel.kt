@@ -22,9 +22,11 @@ import com.example.str3ky.use_case.util.OrderType
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -42,6 +44,20 @@ class MainScreenViewModel @Inject constructor(
     private val goalListFlow = MutableStateFlow(emptyList<Goal>())
     val goalList: StateFlow<List<Goal>> = goalListFlow
 
+    val onboardingCompleted: StateFlow<Boolean?> = dataStore.onboardingCompletedFlow
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = null
+        )
+
+    val homeTourCompleted: StateFlow<Boolean?> = dataStore.homeTourCompletedFlow
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = null
+        )
+
     private val _state = mutableStateOf(GoalsState())
     val state: State<GoalsState> = _state
 
@@ -52,6 +68,21 @@ class MainScreenViewModel @Inject constructor(
 
     init {
         checkAndCreateUserGetList(GoalOrder.Date(OrderType.Descending))
+    }
+
+    fun completeOnboarding(skipHomeTour: Boolean = false) {
+        viewModelScope.launch {
+            dataStore.setOnboardingCompleted(true)
+            if (skipHomeTour) {
+                dataStore.setHomeTourCompleted(true)
+            }
+        }
+    }
+
+    fun completeHomeTour() {
+        viewModelScope.launch {
+            dataStore.setHomeTourCompleted(true)
+        }
     }
 
     private fun checkAndCreateUserGetList(goalOrder: GoalOrder) {

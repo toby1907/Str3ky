@@ -87,9 +87,17 @@ import com.example.str3ky.data.Occurrence
 import com.example.str3ky.millisecondsToMinutes
 import com.example.str3ky.ui.main.components.EmptyChallengesState
 import com.example.str3ky.ui.main.components.OrderSection
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import com.example.str3ky.ui.nav.ACHIEVEMENTS_SCREEN
 import com.example.str3ky.ui.nav.PROGRESS_SCREEN
 import com.example.str3ky.ui.nav.SETTINGS_SCREEN
+import com.example.str3ky.ui.onboarding.HomeSpotlightTour
+import com.example.str3ky.ui.onboarding.HomeTourTarget
+import com.example.str3ky.ui.onboarding.OnboardingOverlay
 import com.example.str3ky.ui.add_challenge_screen.AddScreenViewModel
 import com.example.str3ky.ui.add_challenge_screen.InlineAddChallengeSheet
 import com.example.str3ky.ui.add_challenge_screen.UiEvent
@@ -121,6 +129,17 @@ fun HomeScreen(
     var goalPendingDeletion by remember { mutableStateOf<Goal?>(null) }
     val achievementVM: AchievementViewModel = hiltViewModel()
     val unseen by achievementVM.unseenCount.collectAsState()
+    val onboardingCompleted by viewModel.onboardingCompleted.collectAsState()
+    val homeTourCompleted by viewModel.homeTourCompleted.collectAsState()
+    var rootOffset by remember { mutableStateOf(Offset.Zero) }
+    var tourTargets by remember { mutableStateOf<Map<HomeTourTarget, Rect>>(emptyMap()) }
+
+    fun recordTourTarget(target: HomeTourTarget, boundsInRoot: Rect) {
+        val localRect = boundsInRoot.translate(-rootOffset.x, -rootOffset.y)
+        if (tourTargets[target] != localRect) {
+            tourTargets = tourTargets + (target to localRect)
+        }
+    }
 
     LaunchedEffect(Unit) {
         addViewModel.eventFlow.collectLatest { event ->
@@ -149,12 +168,25 @@ fun HomeScreen(
         }
     }
 
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .onGloballyPositioned { coordinates ->
+                rootOffset = coordinates.positionInRoot()
+            }
+    ) {
     Scaffold(
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         floatingActionButton = {
             FloatingActionButton(
-                onClick = { showInlineAddSheet = true },
-                containerColor = MaterialTheme.colorScheme.primaryContainer
+                onClick = {
+                    addViewModel.resetDraft()
+                    showInlineAddSheet = true
+                },
+                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                modifier = Modifier.onGloballyPositioned { coords ->
+                    recordTourTarget(HomeTourTarget.ADD_FAB, coords.boundsInRoot())
+                }
             ) {
                 Icon(
                     painter = painterResource(id = R.drawable.add_icon),
@@ -175,7 +207,12 @@ fun HomeScreen(
                 },
                 actions = {
                     // Trophy icon with badge
-                    IconButton(onClick = { navController.navigate(ACHIEVEMENTS_SCREEN); achievementVM.markAllSeen() }) {
+                    IconButton(
+                        onClick = { navController.navigate(ACHIEVEMENTS_SCREEN); achievementVM.markAllSeen() },
+                        modifier = Modifier.onGloballyPositioned { coords ->
+                            recordTourTarget(HomeTourTarget.ACHIEVEMENTS, coords.boundsInRoot())
+                        }
+                    ) {
                         if (unseen > 0) {
                             BadgedBox(badge = { Badge { Text(text = unseen.toString()) } }) {
                                 Icon(
@@ -204,7 +241,12 @@ fun HomeScreen(
                     val menuScrollState = rememberScrollState()
 
                     Box(modifier = Modifier.wrapContentSize(Alignment.TopEnd)) {
-                        IconButton(onClick = { menuExpanded = true }) {
+                        IconButton(
+                            onClick = { menuExpanded = true },
+                            modifier = Modifier.onGloballyPositioned { coords ->
+                                recordTourTarget(HomeTourTarget.MORE_MENU, coords.boundsInRoot())
+                            }
+                        ) {
                             Icon(
                                 painter = painterResource(id = R.drawable.more_vert_24px),
                                 contentDescription = "More options"
@@ -291,7 +333,19 @@ fun HomeScreen(
                 }
                 if (state.goals.isEmpty()) {
                     EmptyChallengesState(
-                        onAddClick = { showInlineAddSheet = true }
+                        onAddClick = {
+                            addViewModel.resetDraft()
+                            showInlineAddSheet = true
+                        },
+                        onTemplateSelected = { template ->
+                            addViewModel.applyStarterTemplate(
+                                title = template.title,
+                                description = template.description,
+                                focusMinutes = template.focusMinutes,
+                                noOfDays = template.noOfDays
+                            )
+                            showInlineAddSheet = true
+                        }
                     )
                 } else {
                     LazyColumn(
@@ -323,6 +377,19 @@ fun HomeScreen(
             }
         }
     )
+
+    if (onboardingCompleted == false) {
+        OnboardingOverlay(
+            onStartHomeTour = { viewModel.completeOnboarding(skipHomeTour = false) },
+            onSkipAll = { viewModel.completeOnboarding(skipHomeTour = true) }
+        )
+    } else if (onboardingCompleted == true && homeTourCompleted == false && !showInlineAddSheet) {
+        HomeSpotlightTour(
+            targetBounds = tourTargets,
+            onFinish = { viewModel.completeHomeTour() }
+        )
+    }
+    }
 
     if (showInlineAddSheet) {
         InlineAddChallengeSheet(

@@ -462,6 +462,19 @@ class AddScreenViewModel @Inject constructor(
         _goalCompleted.value = false
     }
 
+    fun applyStarterTemplate(
+        title: String,
+        description: String,
+        focusMinutes: Int,
+        noOfDays: Int
+    ) {
+        resetDraft()
+        _goalName.value = _goalName.value.copy(goalName = title)
+        _description.value = _description.value.copy(description = description)
+        _focusTime.value = _focusTime.value.copy(focusTime = minutesToMilliseconds(focusMinutes))
+        _noOfDays.value = _noOfDays.value.copy(noOfDays = noOfDays)
+    }
+
 
 }
 
