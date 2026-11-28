@@ -404,23 +404,28 @@ fun HomeScreen(
                         )
                     }
 
-                    if (state.goals.isEmpty()) {
-                        EmptyChallengesState(
-                            onAddClick = {
-                                addViewModel.resetDraft()
-                                showInlineAddSheet = true
-                            },
-                            onTemplateSelected = { template ->
-                                addViewModel.applyStarterTemplate(
-                                    title = template.title,
-                                    description = template.description,
-                                    focusMinutes = template.focusMinutes,
-                                    noOfDays = template.noOfDays
-                                )
-                                showInlineAddSheet = true
-                            }
-                        )
-                    } else {
+                    when {
+                        state.isLoading -> {
+                            HomeLoadingPlaceholder()
+                        }
+                        state.goals.isEmpty() -> {
+                            EmptyChallengesState(
+                                onAddClick = {
+                                    addViewModel.resetDraft()
+                                    showInlineAddSheet = true
+                                },
+                                onTemplateSelected = { template ->
+                                    addViewModel.applyStarterTemplate(
+                                        title = template.title,
+                                        description = template.description,
+                                        focusMinutes = template.focusMinutes,
+                                        noOfDays = template.noOfDays
+                                    )
+                                    showInlineAddSheet = true
+                                }
+                            )
+                        }
+                        else -> {
                         val todayStart = remember { System.currentTimeMillis().toStartOfDayMillis() }
                         val todayScheduledCount = remember(state.goals, todayStart) {
                             state.goals.count { goal ->
@@ -503,6 +508,7 @@ fun HomeScreen(
                                 )
                             }
                         }
+                        }
                     }
                 }
             }
@@ -566,6 +572,36 @@ fun HomeScreen(
                 }
             }
         )
+    }
+}
+
+@Composable
+private fun HomeLoadingPlaceholder() {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(116.dp),
+            shape = RoundedCornerShape(20.dp),
+            color = HomeCard.copy(alpha = 0.55f),
+            border = BorderStroke(1.dp, HomeGold.copy(alpha = 0.1f))
+        ) {}
+
+        repeat(2) {
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(126.dp),
+                shape = RoundedCornerShape(18.dp),
+                color = HomeCard.copy(alpha = 0.45f),
+                border = BorderStroke(1.dp, colorScheme.onSurface.copy(alpha = 0.05f))
+            ) {}
+        }
     }
 }
 

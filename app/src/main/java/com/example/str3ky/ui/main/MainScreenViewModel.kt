@@ -76,6 +76,11 @@ class MainScreenViewModel @Inject constructor(
 
 
     init {
+        viewModelScope.launch {
+            if (dataStore.checkFirstEntryStatus() != true) {
+                dataStore.updateEntryStatus()
+            }
+        }
         checkAndCreateUserGetList(GoalOrder.Date(OrderType.Descending))
     }
 
@@ -98,15 +103,16 @@ class MainScreenViewModel @Inject constructor(
         getGoalsJob?.cancel()
         getGoalsJob = viewModelScope.launch {
             val user = userRepositoryImpl.ensureDefaultUser()
-            if (dataStore.checkFirstEntryStatus() != true) {
-                dataStore.updateEntryStatus()
-            }
             existingUserFlow.value = listOf(user)
-            val userId = user.id ?: return@launch
+            val userId = user.id ?: run {
+                _state.value = state.value.copy(isLoading = false)
+                return@launch
+            }
             goalUseCases.getGoals(goalOrder, userId).collectLatest { goals ->
                 _state.value = state.value.copy(
                     goals = goals,
-                    goalOrder = goalOrder
+                    goalOrder = goalOrder,
+                    isLoading = false
                 )
             }
         }
