@@ -53,6 +53,8 @@
     <string name="settings_exact_alarms_approximate">Approximate timing (fallback)</string>
     <string name="settings_exact_alarms_description">Allows goal reminders to fire right on time even in battery-saving mode.</string>
     <string name="settings_about_section">About</string>
+    <string name="settings_replay_tour">Replay App Tour</string>
+    <string name="settings_replay_tour_subtitle">Walk through welcome slides and Home highlights again</string>
     <string name="settings_privacy_policy">Privacy Policy</string>
     <string name="settings_privacy_policy_subtitle">All data stays on your device</string>
     <string name="settings_app_version">Version</string>
