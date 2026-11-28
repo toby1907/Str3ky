@@ -1,6 +1,5 @@
 package com.example.str3ky.ui.add_challenge_screen
 
-import android.app.TimePickerDialog
 import android.content.Intent
 import android.os.Build
 import android.provider.Settings
@@ -59,6 +58,7 @@ import com.example.str3ky.ui.add_challenge_screen.components.ColorsDialog
 import com.example.str3ky.ui.add_challenge_screen.components.FocusDurationDialog
 import com.example.str3ky.ui.add_challenge_screen.components.FrequencyDialog
 import com.example.str3ky.ui.add_challenge_screen.components.NoOfDaysDialog
+import com.example.str3ky.ui.add_challenge_screen.components.ReminderTimePickerDialog
 import com.example.str3ky.ui.nav.ADD_CHALLENGE_SCREEN
 import com.example.str3ky.ui.nav.MAIN_SCREEN
 import kotlinx.coroutines.flow.collectLatest
@@ -127,28 +127,8 @@ fun AddChallengeScreen(
         }
     }
 
-    val mCalendar = Calendar.getInstance()
-    val mHour = mCalendar[Calendar.HOUR_OF_DAY]
-    val mMinute = mCalendar[Calendar.MINUTE]
     val formatter = SimpleDateFormat("hh:mm a", Locale.getDefault())
-    val mTimePickerDialog = TimePickerDialog(
-        context,
-        {_, mHour : Int, mMinute: Int ->
-            val selectedTime = Calendar.getInstance().apply {
-                set(Calendar.HOUR_OF_DAY, mHour)
-                set(Calendar.MINUTE, mMinute)
-                // Set the AM/PM marker based on the hour
-                if (mHour >= 12) {
-                    // PM
-                    set(Calendar.AM_PM, Calendar.PM)
-                } else {
-                    // AM
-                    set(Calendar.AM_PM, Calendar.AM)
-                }
-            }.timeInMillis
-            viewModel.onEvent(AddChallengeEvent.AlarmTime(selectedTime))
-        }, mHour, mMinute, false
-    )
+    val showTimePickerDialog = remember { mutableStateOf(false) }
 
     LaunchedEffect(key1 = true) {
         viewModel.eventFlow.collectLatest { event ->
@@ -350,8 +330,7 @@ fun AddChallengeScreen(
                                 painter = painterResource(id = R.drawable.expand_more_icon),
                                 contentDescription = "",
                                 modifier = Modifier.clickable {
-                                    mTimePickerDialog.show()
-
+                                    showTimePickerDialog.value = true
                                 },
                             )
                         },
@@ -479,6 +458,36 @@ fun AddChallengeScreen(
             }
         )
 
+    }
+
+    if (showTimePickerDialog.value) {
+        val currentAlarm = viewModel.alarmTime.value.alarmTime
+        val initialCal = remember(currentAlarm) {
+            Calendar.getInstance().apply {
+                if (currentAlarm != null) timeInMillis = currentAlarm
+            }
+        }
+        ReminderTimePickerDialog(
+            initialHour = initialCal[Calendar.HOUR_OF_DAY],
+            initialMinute = initialCal[Calendar.MINUTE],
+            onDismiss = { showTimePickerDialog.value = false },
+            onConfirm = { hourOfDay, minute ->
+                val selectedTime = Calendar.getInstance().apply {
+                    set(Calendar.HOUR_OF_DAY, hourOfDay)
+                    set(Calendar.MINUTE, minute)
+                    set(Calendar.SECOND, 0)
+                    set(Calendar.MILLISECOND, 0)
+                }.timeInMillis
+                viewModel.onEvent(AddChallengeEvent.AlarmTime(selectedTime))
+                showTimePickerDialog.value = false
+            },
+            onClear = if (currentAlarm != null) {
+                {
+                    viewModel.clearAlarmTime()
+                    showTimePickerDialog.value = false
+                }
+            } else null
+        )
     }
 
 

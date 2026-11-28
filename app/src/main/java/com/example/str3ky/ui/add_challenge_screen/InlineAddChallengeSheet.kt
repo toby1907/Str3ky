@@ -1,6 +1,5 @@
 package com.example.str3ky.ui.add_challenge_screen
 
-import android.app.TimePickerDialog
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -74,6 +73,7 @@ import com.example.str3ky.millisecondsToMinutes
 import com.example.str3ky.ui.add_challenge_screen.components.ColorsDialog
 import com.example.str3ky.ui.add_challenge_screen.components.FocusDurationDialog
 import com.example.str3ky.ui.add_challenge_screen.components.FrequencyDialog
+import com.example.str3ky.ui.add_challenge_screen.components.ReminderTimePickerDialog
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -105,6 +105,7 @@ fun InlineAddChallengeSheet(
     var showColorDialog by remember { mutableStateOf(false) }
     var showFrequencyDialog by remember { mutableStateOf(false) }
     var showFocusDurationDialog by remember { mutableStateOf(false) }
+    var showTimePickerDialog by remember { mutableStateOf(false) }
     var showDiscardDialog by remember { mutableStateOf(false) }
 
     val context = LocalContext.current
@@ -487,27 +488,7 @@ fun InlineAddChallengeSheet(
                                     }
                                 }
                             } else null,
-                            onClick = {
-                                val currentAlarm = viewModel.alarmTime.value.alarmTime
-                                val cal = Calendar.getInstance().apply {
-                                    if (currentAlarm != null) timeInMillis = currentAlarm
-                                }
-                                TimePickerDialog(
-                                    context,
-                                    { _, hourOfDay: Int, minute: Int ->
-                                        val selectedTime = Calendar.getInstance().apply {
-                                            set(Calendar.HOUR_OF_DAY, hourOfDay)
-                                            set(Calendar.MINUTE, minute)
-                                            set(Calendar.SECOND, 0)
-                                            set(Calendar.MILLISECOND, 0)
-                                        }.timeInMillis
-                                        viewModel.onEvent(AddChallengeEvent.AlarmTime(selectedTime))
-                                    },
-                                    cal[Calendar.HOUR_OF_DAY],
-                                    cal[Calendar.MINUTE],
-                                    false
-                                ).show()
-                            }
+                            onClick = { showTimePickerDialog = true }
                         )
                     }
                 }
@@ -601,6 +582,34 @@ fun InlineAddChallengeSheet(
             viewModel = viewModel,
             onCancel = { showFocusDurationDialog = false },
             onOk = { showFocusDurationDialog = false }
+        )
+    }
+    if (showTimePickerDialog) {
+        val initialCal = remember(alarmTime) {
+            Calendar.getInstance().apply {
+                if (alarmTime != null) timeInMillis = alarmTime
+            }
+        }
+        ReminderTimePickerDialog(
+            initialHour = initialCal[Calendar.HOUR_OF_DAY],
+            initialMinute = initialCal[Calendar.MINUTE],
+            onDismiss = { showTimePickerDialog = false },
+            onConfirm = { hourOfDay, minute ->
+                val selectedTime = Calendar.getInstance().apply {
+                    set(Calendar.HOUR_OF_DAY, hourOfDay)
+                    set(Calendar.MINUTE, minute)
+                    set(Calendar.SECOND, 0)
+                    set(Calendar.MILLISECOND, 0)
+                }.timeInMillis
+                viewModel.onEvent(AddChallengeEvent.AlarmTime(selectedTime))
+                showTimePickerDialog = false
+            },
+            onClear = if (alarmTime != null) {
+                {
+                    viewModel.clearAlarmTime()
+                    showTimePickerDialog = false
+                }
+            } else null
         )
     }
 }

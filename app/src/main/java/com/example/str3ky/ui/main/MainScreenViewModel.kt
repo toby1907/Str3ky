@@ -26,6 +26,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -43,6 +44,14 @@ class MainScreenViewModel @Inject constructor(
     private val existingUserFlow = MutableStateFlow(emptyList<User>())
     private val goalListFlow = MutableStateFlow(emptyList<Goal>())
     val goalList: StateFlow<List<Goal>> = goalListFlow
+
+    val currentUser: StateFlow<User?> = userRepositoryImpl.getUser()
+        .map { it.firstOrNull() }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = null
+        )
 
     val onboardingCompleted: StateFlow<Boolean?> = dataStore.onboardingCompletedFlow
         .stateIn(
