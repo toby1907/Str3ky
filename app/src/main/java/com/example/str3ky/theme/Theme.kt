@@ -25,7 +25,7 @@ private val DarkColorScheme = darkColorScheme(
     onPrimary = Color(0xFFFFFFFF),
     onSecondary = Color(0xFF363016),
     onTertiary = Color(0xffFFFFFF),
-    onBackground = Color(0xFF1C1B1F),
+    onBackground = Color(0xFFE8E2D4),
     onSurface = Color(0xFFe6e0e9),
     primaryContainer = Color(0xff292200),
     secondaryContainer = Color(0xff3c3930),
@@ -42,14 +42,12 @@ private val LightColorScheme = lightColorScheme(
     onPrimary = Color(0xFFFFFFFF),
     onSecondary = Color(0xFF363016),
     onTertiary = Color(0xffFFFFFF),
-    onBackground = Color(0xFF1C1B1F),
+    onBackground = Color(0xFFE8E2D4),
     onSurface = Color(0xFFE8E2D4),
     primaryContainer = Color(0xff524600),
     onSecondaryContainer = Color(0xffede2bc),
     surfaceVariant = Color(0xff222017),
     onPrimaryContainer = Color(0xFFFFFFFF)
-
-
 )
 
 @Composable
@@ -60,20 +58,15 @@ fun Str3kyTheme(
     content: @Composable () -> Unit
 ) {
     val colorScheme = when {
-        /*dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
-            val context = LocalContext.current
-            if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        }*/
-
         darkTheme -> DarkColorScheme
         else -> LightColorScheme
     }
     val view = LocalView.current
     if (!view.isInEditMode) {
         SideEffect {
-            val window = (view.context as Activity).window
-            window.statusBarColor = colorScheme.primaryContainer.toArgb()
-            WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = !darkTheme
+            val window = (view.context as? Activity)?.window ?: return@SideEffect
+            // Str3ky uses a dark background palette across both schemes, so keep status bar icons light
+            WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = false
         }
     }
 
@@ -83,3 +76,18 @@ fun Str3kyTheme(
         content = content
     )
 }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

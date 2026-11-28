@@ -9,8 +9,8 @@ import com.example.str3ky.theme.LightGreen
 import com.example.str3ky.theme.RedOrange
 import com.example.str3ky.theme.RedPink
 import com.example.str3ky.theme.Violet
-import com.florianwalther.incentivetimer.core.ui.IconKey
-import com.florianwalther.incentivetimer.core.ui.defaultRewardIconKey
+import com.example.str3ky.ui.components.IconKey
+import com.example.str3ky.ui.components.defaultRewardIconKey
 import java.time.DayOfWeek
 
 @Entity(tableName = "goal")
@@ -78,6 +78,8 @@ data class User(
     @ColumnInfo(name = "total_hours_spent") val totalHoursSpent: Double,
     @ColumnInfo(name = "achievements_unlocked") val achievementsUnlocked: List<Achievement>,
     @ColumnInfo(name = "longest_streak") val longestStreak:Int,
+    @ColumnInfo(name = "current_streak") val currentStreak: Int = 0,
+    @ColumnInfo(name = "last_completed_date") val lastCompletedDate: Long = 0L,
     // Other user-specific fields
 )
 {
@@ -90,12 +92,17 @@ data class User(
     }
 }
 data class Achievement(
+    val achievementId: String? = null,
     val name: String,
     val chanceInPercent: Int,
     val iconKey: IconKey,
     val isUnlocked: Boolean = false,
-    val daysRemaining: Int? = null, // Nullable for time-based achievements
-    val hoursRemaining: Int? = null // Nullable for streak-based achievements
+    val isSeen: Boolean = false,
+    val daysRemaining: Int? = null, // Nullable for streak-based achievements
+    val hoursRemaining: Int? = null, // Nullable for time-based achievements
+    val description: String = "", // Optional description for dialogs
+    val badgeDrawableRes: Int? = null, // optional drawable resource for badge background
+    val lottieRes: Int? = null // optional lottie animation resource for per-badge animation
     )
 
 data class CombinedData(
@@ -103,10 +110,39 @@ data class CombinedData(
     val currentPhase: Phase, // Assuming Phase is an enum
    val timeLeftInMillis: Long,
     val goalId: Int ,
-  val  progressDate:Long
-)
+  val  progressDate:Long,
+    val focusCompleted: Int = 0,
+    val breakCompleted: Int = 0
+) {
+    companion object {
+        val EMPTY = CombinedData(
+            totalFocusSet = 0,
+            // Default to FOCUS_SESSION so empty state won't immediately trigger COMPLETED notifications
+            currentPhase = Phase.FOCUS_SESSION,
+            timeLeftInMillis = 0L,
+            goalId = -1,
+            progressDate = 0L,
+            focusCompleted = 0,
+            breakCompleted = 0
+        )
+    }
+}
 
 enum class TimerActions{
     START,STOP,PAUSE,CANCEL,COMPLETED
 }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 

@@ -17,16 +17,17 @@ import com.example.str3ky.ui.add_challenge_screen.AddChallengeScreen
 import com.example.str3ky.ui.add_challenge_screen.AddScreenViewModel
 import com.example.str3ky.ui.done.CompletedScreen
 import com.example.str3ky.ui.main.HomeScreen
-import com.example.str3ky.ui.main.components.Menu
+import com.example.str3ky.ui.notifications.NotificationHelpScreen
 import com.example.str3ky.ui.progress.ProgressScreen
 import com.example.str3ky.ui.session.SessionScreen
 import com.example.str3ky.ui.session.SessionSettingsScreen
+import com.example.str3ky.ui.settings.SettingsScreen
 
 
-const val MY_URI = "myapp://donescreen?goalId={goalId}&sessionDuration={sessionDuration}&progressDate={progressDate}" // TODO: Update me
-const val MY_URI_SESSION_SCREEN ="myapp://sessionscreen?goalId={goalId}&totalSessions={totalSessions}&sessionDuration={sessionDuration}&progressDate={progressDate}"
-//const val MY_URI_SESSION_SCREEN ="myapp://sessionscreen"
-const val MY_URI_PROGRESS_SCREEN ="myapp://progressscreen?goalId={goalId}"
+const val MY_URI = "str3ky://donescreen?goalId={goalId}&sessionDuration={sessionDuration}&progressDate={progressDate}"
+const val MY_URI_SESSION_SCREEN = "str3ky://sessionscreen?goalId={goalId}&totalSessions={totalSessions}&sessionDuration={sessionDuration}&progressDate={progressDate}"
+const val MY_URI_PROGRESS_SCREEN = "str3ky://progressscreen?goalId={goalId}&progressDate={progressDate}"
+const val MY_URI_ACHIEVEMENTS_SCREEN = "str3ky://achievements_screen"
 const val MY_ARG = "sessionCompleted"
 @Composable
 fun rememberAppNavState(
@@ -49,7 +50,7 @@ fun MyAppNavHost(
 
 
 
-    val appState = rememberAppNavState()
+    val appState = remember(navController) { AppNavState(navController) }
 
     NavHost(
         modifier = modifier,
@@ -59,10 +60,6 @@ fun MyAppNavHost(
 
         composable(MAIN_SCREEN) {
             HomeScreen(
-                onNavigateToAddVoice = {
-                    appState.navigate(ADD_CHALLENGE_SCREEN)
-                },
-
                 navController = appState.navController,
                 snackbarHostState = snackbarHostState
             )
@@ -214,11 +211,22 @@ fun MyAppNavHost(
             CompletedScreen(sessionDuration = sessionDuration, nav = appState.navController)
         }
         composable(
-           route = ACHIEVEMENTS_SCREEN ,
+            route = ACHIEVEMENTS_SCREEN,
+            deepLinks = listOf(
+                navDeepLink {
+                    uriPattern = MY_URI_ACHIEVEMENTS_SCREEN
+                }
+            )
+        ) {
+            AchievementScreen(navController = appState.navController)
+        }
 
-        ){
-          AchievementScreen(navController = appState.navController)
+        composable(route = NOTIFICATIONS_HELP_SCREEN) {
+            NotificationHelpScreen(nav = appState.navController)
+        }
 
+        composable(route = SETTINGS_SCREEN) {
+            SettingsScreen(nav = appState.navController)
         }
     }
 

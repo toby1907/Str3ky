@@ -1,4 +1,4 @@
-package com.florianwalther.incentivetimer.core.ui
+package com.example.str3ky.ui.components
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -28,3 +28,18 @@ enum class IconKey(val rewardIcon: ImageVector) {
 }
 
 val defaultRewardIconKey = IconKey.STAR
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

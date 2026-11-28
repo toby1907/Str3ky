@@ -55,41 +55,20 @@ class MainScreenViewModel @Inject constructor(
     }
 
     private fun checkAndCreateUserGetList(goalOrder: GoalOrder) {
-
-        viewModelScope.launch {
-val status = dataStore.checkFirstEntryStatus()
-            if (status == false) {
+        getGoalsJob?.cancel()
+        getGoalsJob = viewModelScope.launch {
+            val user = userRepositoryImpl.ensureDefaultUser()
+            if (dataStore.checkFirstEntryStatus() != true) {
                 dataStore.updateEntryStatus()
-                val user = User(
-                    totalHoursSpent = 0.0,
-                    achievementsUnlocked = emptyList(),
-                    longestStreak = 0
-                )
-                userRepositoryImpl.save(user)
             }
-
-           val user =   userRepositoryImpl.getUser().first()
-
-                existingUserFlow.value = user
-           if (user[0].id!=null) {
-               goalUseCases.getGoals(goalOrder,user[0].id!!).collectLatest { goals ->
+            existingUserFlow.value = listOf(user)
+            val userId = user.id ?: return@launch
+            goalUseCases.getGoals(goalOrder, userId).collectLatest { goals ->
                 _state.value = state.value.copy(
                     goals = goals,
                     goalOrder = goalOrder
                 )
-               }
-             /* goalRepository.getGoalsForUser(user[0].id!!).collect {goal ->
-                  goalListFlow.value = goal
-                }*/
-
-
-
             }
-
-
-
-            Log.d("goalUser","$user")
-            Log.d("UserGoals","${goalListFlow.value}")
         }
     }
 
@@ -144,14 +123,14 @@ val status = dataStore.checkFirstEntryStatus()
       viewModelScope.launch {
           SnackbarController.sendEvent(
               event = SnackbarEvent(
-                  message = "Your Goal is deleted",
+                  message = "Challenge deleted",
                     action = SnackbarAction(
                         name = "Undo",
                         action = {
                             onEvent(GoalsEvent.RestoreNote)
                             SnackbarController.sendEvent(
                                 event = SnackbarEvent(
-                                    message = "Goal restored"
+                                    message = "Challenge restored"
                                 )
                             )
                         }
@@ -163,3 +142,17 @@ val status = dataStore.checkFirstEntryStatus()
   }
 
 }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
