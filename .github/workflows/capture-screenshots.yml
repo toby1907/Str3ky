@@ -54,10 +54,8 @@ jobs:
             adb shell am broadcast -a com.android.systemui.demo -e command network -e wifi show -e level 4 -e mobile show -e datatype none -e level 4 || true
             adb shell am broadcast -a com.android.systemui.demo -e command notifications -e visible false || true
 
-            # Run only the screenshot capture instrumentation test
-            bash ./gradlew connectedDebugAndroidTest \
-              -Pandroid.testInstrumentationRunnerArguments.class=com.example.str3ky.screenshots.CaptureAppScreenshotsTest \
-              --no-daemon
+            # Run only the screenshot capture instrumentation test (single line required by android-emulator-runner)
+            bash ./gradlew connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.example.str3ky.screenshots.CaptureAppScreenshotsTest --no-daemon
 
             # Pull captured lossless PNGs from emulator storage
             mkdir -p captured-screenshots
