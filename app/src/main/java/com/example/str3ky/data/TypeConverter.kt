@@ -33,7 +33,13 @@ class OccurrenceSelectionConverter {
     fun toOccurrenceSelection(value: String): OccurrenceSelection {
         val parts = value.split("|")
         val dayOption = Occurrence.valueOf(parts[0])
-        val selectedDays = parts[1].split(",").map { com.example.str3ky.data.DayOfWeek.valueOf(it) }.toSet()
+        val selectedDays = parts.getOrNull(1)
+            ?.split(",")
+            ?.map { it.trim() }
+            ?.filter { it.isNotEmpty() }
+            ?.map { com.example.str3ky.data.DayOfWeek.valueOf(it) }
+            ?.toSet()
+            ?: emptySet()
         return OccurrenceSelection(dayOption, selectedDays)
     }
 }

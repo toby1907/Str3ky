@@ -15,6 +15,7 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.LargeTest
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
 import com.example.str3ky.MainActivity
 import com.example.str3ky.data.DayProgress
@@ -24,13 +25,10 @@ import com.example.str3ky.data.GoalDatabase
 import com.example.str3ky.data.Occurrence
 import com.example.str3ky.data.OccurrenceSelection
 import com.example.str3ky.data.User
+import com.example.str3ky.di.AppModule
 import com.example.str3ky.repository.SettingsRepository
 import com.example.str3ky.toStartOfDayMillis
 import com.example.str3ky.ui.achievements.Achievements
-import dagger.hilt.EntryPoint
-import dagger.hilt.InstallIn
-import dagger.hilt.android.EntryPointAccessors
-import dagger.hilt.components.SingletonComponent
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -50,18 +48,12 @@ import java.util.concurrent.TimeUnit
 @RunWith(AndroidJUnit4::class)
 class CaptureAppScreenshotsTest {
 
-    @EntryPoint
-    @InstallIn(SingletonComponent::class)
-    interface ScreenshotEntryPoint {
-        fun goalDatabase(): GoalDatabase
-        fun settingsRepository(): SettingsRepository
-    }
-
     @get:Rule
     val composeRule = createEmptyComposeRule()
 
     private lateinit var device: UiDevice
-    private lateinit var screenshotDir: File
+    private lateinit var localScreenshotDir: File
+    private val remoteScreenshotDir = "/data/local/tmp/str3ky-screenshots"
     private var primaryGoalId: Int = -1
     private var completedTodayGoalId: Int = -1
     private var todayStartMillis: Long = 0L
@@ -73,9 +65,9 @@ class CaptureAppScreenshotsTest {
         device = UiDevice.getInstance(instrumentation)
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            instrumentation.uiAutomation.executeShellCommand(
+            device.executeShellCommand(
                 "pm grant ${appContext.packageName} android.permission.POST_NOTIFICATIONS"
-            ).close()
+            )
         }
 
         val dir = File(appContext.getExternalFilesDir(null), "screenshots")
@@ -84,14 +76,12 @@ class CaptureAppScreenshotsTest {
         } else {
             dir.mkdirs()
         }
-        screenshotDir = dir
+        localScreenshotDir = dir
 
-        val entryPoint = EntryPointAccessors.fromApplication(
-            appContext,
-            ScreenshotEntryPoint::class.java
-        )
-        val db = entryPoint.goalDatabase()
-        val settings = entryPoint.settingsRepository()
+        device.executeShellCommand("mkdir -p $remoteScreenshotDir")
+
+        val db = GoalDatabase.getInstance(appContext)
+        val settings = SettingsRepository(AppModule.provideDataStore(appContext))
 
         todayStartMillis = System.currentTimeMillis().toStartOfDayMillis()
 
@@ -248,8 +238,8 @@ class CaptureAppScreenshotsTest {
         )
         ActivityScenario.launch<MainActivity>(doneIntent).use {
             waitForText("Continue")
-            // Let hero ring & spoken reveal animation settle
-            SystemClock.sleep(1_800)
+            // Let hero ring & SpokenRevealText typewriter finish completely
+            SystemClock.sleep(2_800)
             snap("completion_screen")
         }
 
@@ -268,6 +258,7 @@ class CaptureAppScreenshotsTest {
     }
 
     private fun waitForText(text: String, timeoutMillis: Long = 15_000L) {
+        dismissSystemErrorDialogs()
         composeRule.waitUntil(timeoutMillis = timeoutMillis) {
             composeRule.onAllNodesWithText(text, substring = true)
                 .fetchSemanticsNodes()
@@ -277,10 +268,26 @@ class CaptureAppScreenshotsTest {
         SystemClock.sleep(700)
     }
 
+    private fun dismissSystemErrorDialogs() {
+        val closeButton = device.findObject(By.text("Close app"))
+            ?: device.findObject(By.text("Wait"))
+        if (closeButton != null) {
+            closeButton.click()
+            device.waitForIdle(1_500)
+            SystemClock.sleep(400)
+        }
+    }
+
     private fun snap(name: String) {
-        val outputFile = File(screenshotDir, "$name.png")
-        val ok = device.takeScreenshot(outputFile)
-        assertTrue("Failed to capture screenshot: ${outputFile.absolutePath}", ok && outputFile.exists())
+        dismissSystemErrorDialogs()
+        val localFile = File(localScreenshotDir, "$name.png")
+        val ok = device.takeScreenshot(localFile)
+        assertTrue("Failed to capture screenshot: ${localFile.absolutePath}", ok && localFile.exists())
+
+        val remotePath = "$remoteScreenshotDir/$name.png"
+        device.executeShellCommand("cp ${localFile.absolutePath} $remotePath")
+        val check = device.executeShellCommand("ls $remotePath").trim()
+        assertTrue("Failed to copy screenshot to $remotePath (ls: $check)", check.contains("$name.png"))
     }
 
     private fun reminderMillisFor(hour: Int, minute: Int): Long {
