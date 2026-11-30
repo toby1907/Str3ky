@@ -54,6 +54,10 @@ jobs:
             adb shell am broadcast -a com.android.systemui.demo -e command network -e wifi show -e level 4 -e mobile show -e datatype none -e level 4 || true
             adb shell am broadcast -a com.android.systemui.demo -e command notifications -e visible false || true
 
+            # Prepare clean output directory on emulator that survives post-test uninstall
+            adb shell rm -rf /data/local/tmp/str3ky-screenshots
+            adb shell mkdir -p /data/local/tmp/str3ky-screenshots
+
             # Run only the screenshot capture instrumentation test (single line required by android-emulator-runner)
             bash ./gradlew connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.example.str3ky.screenshots.CaptureAppScreenshotsTest --no-daemon
 

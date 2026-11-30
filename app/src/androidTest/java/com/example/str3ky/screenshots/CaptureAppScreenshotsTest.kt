@@ -51,6 +51,7 @@ class CaptureAppScreenshotsTest {
     val composeRule = createEmptyComposeRule()
 
     private lateinit var device: UiDevice
+    private lateinit var localScreenshotDir: File
     private val remoteScreenshotDir = "/data/local/tmp/str3ky-screenshots"
     private var primaryGoalId: Int = -1
     private var completedTodayGoalId: Int = -1
@@ -68,7 +69,15 @@ class CaptureAppScreenshotsTest {
             )
         }
 
-        device.executeShellCommand("rm -rf $remoteScreenshotDir && mkdir -p $remoteScreenshotDir")
+        val dir = File(appContext.getExternalFilesDir(null), "screenshots")
+        if (dir.exists()) {
+            dir.listFiles()?.forEach { it.delete() }
+        } else {
+            dir.mkdirs()
+        }
+        localScreenshotDir = dir
+
+        device.executeShellCommand("mkdir -p $remoteScreenshotDir")
 
         val db = GoalDatabase.getInstance(appContext)
         val settings = SettingsRepository(AppModule.provideDataStore(appContext))
@@ -258,10 +267,14 @@ class CaptureAppScreenshotsTest {
     }
 
     private fun snap(name: String) {
+        val localFile = File(localScreenshotDir, "$name.png")
+        val ok = device.takeScreenshot(localFile)
+        assertTrue("Failed to capture screenshot: ${localFile.absolutePath}", ok && localFile.exists())
+
         val remotePath = "$remoteScreenshotDir/$name.png"
-        device.executeShellCommand("screencap -p $remotePath")
-        val check = device.executeShellCommand("ls -la $remotePath").trim()
-        assertTrue("Failed to capture screenshot: $remotePath (ls: $check)", check.contains("$name.png"))
+        device.executeShellCommand("cp ${localFile.absolutePath} $remotePath")
+        val check = device.executeShellCommand("ls $remotePath").trim()
+        assertTrue("Failed to copy screenshot to $remotePath (ls: $check)", check.contains("$name.png"))
     }
 
     private fun reminderMillisFor(hour: Int, minute: Int): Long {
