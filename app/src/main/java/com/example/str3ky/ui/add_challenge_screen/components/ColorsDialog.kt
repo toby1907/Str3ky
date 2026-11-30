@@ -1,143 +1,177 @@
 package com.example.str3ky.ui.add_challenge_screen.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Card
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MaterialTheme.colorScheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
-import com.example.str3ky.data.Goal
 import com.example.str3ky.ui.add_challenge_screen.AddScreenViewModel
 
 val colorPalette = listOf(
     listOf(
-        Color(0xFFE0E0E0),
-        Color(0xFF2196F3),
-        Color(0xFF8BC34A),
-        Color(0xFF9C27B0)
+        Color(0xFFD9C76F),
+        Color(0xFFF59E0B),
+        Color(0xFFEF4444),
+        Color(0xFFEC4899)
     ),
     listOf(
-        Color(0xFF9E9E9E),
-        Color(0xFF1976D2),
-        Color(0xFF689F38),
-        Color(0xFF8F24A2)
+        Color(0xFFA855F7),
+        Color(0xFF6366F1),
+        Color(0xFF3B82F6),
+        Color(0xFF06B6D4)
     ),
     listOf(
-        Color(0xFFF5F5F5),
-        Color(0xFF64B5F6),
-        Color(0xFF4CAF50),
-        Color(0xFFE91E63)
+        Color(0xFF14B8A6),
+        Color(0xFF10B981),
+        Color(0xFF84CC16),
+        Color(0xFFEAB308)
     ),
     listOf(
-        Color(0xFF455A64),
-        Color(0xFF0277BD),
-        Color(0xFF2E7D32),
-        Color(0xFF9A66A2)
+        Color(0xFFFF888A),
+        Color(0xFFCF94DA),
+        Color(0xFF81DEEA),
+        Color(0xFFFDE68A)
     ),
     listOf(
-        Color(0xFF212121),
-        Color(0xFF0D47A1),
-        Color(0xFF1B5E20),
-        Color(0xFF8B0A1A)
+        Color(0xFF94A3B8),
+        Color(0xFF64748B),
+        Color(0xFF8B5CF6),
+        Color(0xFFF97316)
     )
 )
+
 @Composable
 fun ColorsDialog(
-    viewModel:AddScreenViewModel,
-    onColorClicked: (Int) -> Unit, // The function to call when a tag is checked or unchecked
-    onCancel: () -> Unit, // The function to call when the cancel button is clicked
-    onOk: () -> Unit // The function to call when the ok button is clicked
+    viewModel: AddScreenViewModel,
+    onColorClicked: (Int) -> Unit,
+    onCancel: () -> Unit,
+    onOk: () -> Unit
 ) {
-    val colors = Goal.goalColors
-    // A state variable to store the text entered in the edit text field
-    val colorChoice = remember { mutableIntStateOf(0) }
+    val selectedColorArgb = viewModel.goalColor.value
 
-
-    // A dialog with a custom content
     Dialog(onDismissRequest = onCancel) {
-        // Use a card as the content of the dialog
-        Card(
-            modifier = Modifier
-                .padding(16.dp)
-                .size(width = 280.dp, height = 434.dp)
-
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(24.dp),
+            color = Color(0xFF211F16),
+            border = BorderStroke(1.dp, Color(0xFFD9C76F).copy(alpha = 0.28f)),
+            tonalElevation = 8.dp
         ) {
-            // Add your UI elements here
             Column(
                 modifier = Modifier
-                    .padding(16.dp)
                     .fillMaxWidth()
+                    .padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-               ColorGrid(colorPalette = colorPalette, onClick =onColorClicked, onOk = onOk )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = "Challenge Color",
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontWeight = FontWeight.Bold,
+                            color = colorScheme.onSurface
+                        )
+                    )
+                    IconButton(
+                        onClick = onCancel,
+                        modifier = Modifier.size(32.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Close,
+                            contentDescription = "Close",
+                            tint = colorScheme.onSurface.copy(alpha = 0.75f),
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                }
 
+                ColorGrid(
+                    colorPalette = colorPalette,
+                    selectedColorArgb = selectedColorArgb,
+                    onClick = onColorClicked,
+                    onOk = onOk
+                )
             }
         }
     }
 }
 
 @Composable
-fun ColorGrid(colorPalette: List<List<Color>>, onClick: (Int) -> Unit,onOk: () -> Unit) {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(16.dp)
+fun ColorGrid(
+    colorPalette: List<List<Color>>,
+    selectedColorArgb: Int? = null,
+    onClick: (Int) -> Unit,
+    onOk: () -> Unit
+) {
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .wrapContentSize(Alignment.TopStart)
-        ) {
-            colorPalette.forEach { colorRow ->
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(end = 16.dp)
-                ) {
-                    colorRow.forEach { color ->
-                        Box(
-                            modifier = Modifier
-                                .size(48.dp)
-                                .background(color, CircleShape)
-                                .clickable {
-                                    onClick(color.toArgb())
-                                    onOk()
-                                }
-                        )
+        colorPalette.forEach { colorRow ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceEvenly
+            ) {
+                colorRow.forEach { color ->
+                    val isSelected = selectedColorArgb == color.toArgb()
+                    val checkTint = if (color.luminance() > 0.55f) Color(0xFF15130B) else Color.White
+                    Box(
+                        modifier = Modifier
+                            .size(46.dp)
+                            .clip(CircleShape)
+                            .background(color, CircleShape)
+                            .border(
+                                width = if (isSelected) 2.5.dp else 1.dp,
+                                color = if (isSelected) Color.White else Color.White.copy(alpha = 0.16f),
+                                shape = CircleShape
+                            )
+                            .clickable {
+                                onClick(color.toArgb())
+                                onOk()
+                            },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        if (isSelected) {
+                            Icon(
+                                imageVector = Icons.Rounded.Check,
+                                contentDescription = "Selected",
+                                tint = checkTint,
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
                     }
                 }
             }
         }
     }
 }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-

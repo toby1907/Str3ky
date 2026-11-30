@@ -1,29 +1,39 @@
 package com.example.str3ky.ui.add_challenge_screen.components
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.selection.toggleable
-import androidx.compose.material3.Card
-import androidx.compose.material3.Checkbox
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
+import androidx.compose.material3.MaterialTheme.colorScheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import com.example.str3ky.data.Occurrence
@@ -31,191 +41,196 @@ import com.example.str3ky.data.OccurrenceSelection
 import com.example.str3ky.ui.add_challenge_screen.AddChallengeEvent
 import com.example.str3ky.ui.add_challenge_screen.AddScreenViewModel
 
+private val FreqGold = Color(0xFFD9C76F)
+private val FreqInk = Color(0xFF15130B)
+private val FreqCardBg = Color(0xFF211F16)
+private val FreqSubtle = Color(0xFF17150E)
+
 @Composable
 fun FrequencyDialog(
     viewModel: AddScreenViewModel,
     onCancel: () -> Unit,
     onOk: () -> Unit
 ) {
+    var isCustom by remember {
+        mutableStateOf(viewModel.frequency.value.frequency.dayOption == Occurrence.CUSTOM)
+    }
 
-    val (selectedOption, onOptionSelected) = remember { mutableStateOf("Daily") }
-
-    // A dialog with a custom content
     Dialog(onDismissRequest = onCancel) {
-        // Use a card as the content of the dialog
-        Card(
-            modifier = Modifier
-                .padding(16.dp)
-                .size(width = 240.dp, height = 258.dp)
-
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(24.dp),
+            color = FreqCardBg,
+            border = BorderStroke(1.dp, FreqGold.copy(alpha = 0.28f)),
+            tonalElevation = 8.dp
         ) {
-            // Add your UI elements here
             Column(
                 modifier = Modifier
-                    .padding(16.dp)
                     .fillMaxWidth()
+                    .padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                /* Occurrence.entries.forEach { occurrence ->
-                     Text(text = occurrence.name,
-                         modifier = Modifier.clickable {
-                             viewModel.onEvent(AddChallengeEvent.Frequency(occurrence))
-                             onOk()
-                         }
-                         )
-
-                 }*/
-
-// Note that Modifier.selectableGroup() is essential to ensure correct accessibility behavior
-                Column(Modifier.selectableGroup()) {
-
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .height(56.dp)
-                            .selectable(
-                                selected = ("DAILY" == viewModel.frequency.value.frequency.dayOption.name),
-                                onClick = {
-                                    onOptionSelected("DAILY")
-                                    /*    val dailyPreferences = UserPreferences(DayOption.DAILY, emptySet())
-                                        val dailyWithoutWeekendPreferences = UserPreferences(DayOption.DAILY_WITHOUT_WEEKEND, emptySet())
-                                        val customPreferences = UserPreferences(DayOption.CUSTOM, setOf(DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY, DayOfWeek.FRIDAY))*/
-                                    val occurrence =
-                                        OccurrenceSelection(Occurrence.DAILY, emptySet())
-                                    viewModel.onEvent(AddChallengeEvent.Frequency(occurrence))
-                                },
-                                role = Role.RadioButton
-                            )
-                            .padding(horizontal = 16.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = "Challenge Schedule",
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontWeight = FontWeight.Bold,
+                            color = colorScheme.onSurface
+                        )
+                    )
+                    IconButton(
+                        onClick = onCancel,
+                        modifier = Modifier.size(32.dp)
                     ) {
-                        RadioButton(
-                            selected = ("DAILY" == viewModel.frequency.value.frequency.dayOption.name),
-                            onClick = null // null recommended for accessibility with screenreaders
-                        )
-                        Text(
-                            text = "Daily",
-                            style = MaterialTheme.typography.bodyLarge,
-                            modifier = Modifier.padding(start = 16.dp)
+                        Icon(
+                            imageVector = Icons.Outlined.Close,
+                            contentDescription = "Close",
+                            tint = colorScheme.onSurface.copy(alpha = 0.75f),
+                            modifier = Modifier.size(20.dp)
                         )
                     }
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .height(56.dp)
-                            .selectable(
-                                selected = ("CUSTOM" == viewModel.frequency.value.frequency.dayOption.name),
-                                onClick = {
-                                   /* val customSelectedDays = setOf(DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY, DayOfWeek.FRIDAY)
-
-                                    val occurrence =
-                                        OccurrenceSelection(Occurrence.CUSTOM, customSelectedDays)
-                                    viewModel.onEvent(AddChallengeEvent.Frequency(occurrence))*/
-                                    onOptionSelected("CUSTOM")
-                                          },
-                                role = Role.RadioButton
-                            )
-                            .padding(horizontal = 16.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        RadioButton(
-                            selected = ("CUSTOM" == viewModel.frequency.value.frequency.dayOption.name),
-                            onClick = null // null recommended for accessibility with screenreaders
-                        )
-                        Text(
-                            text = "Custom",
-                            style = MaterialTheme.typography.bodyLarge,
-                            modifier = Modifier.padding(start = 16.dp)
-                        )
-                    }
-
-                    if (selectedOption=="CUSTOM"||viewModel.frequency.value.frequency.dayOption.name == "CUSTOM") {
-                        DayOfWeekSelectionScreen(
-                            viewModel =viewModel
-                        )
-                    }
-
                 }
 
+                // Segmented mode selector
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    ScheduleModeChip(
+                        label = "Every day",
+                        selected = !isCustom,
+                        modifier = Modifier.weight(1f),
+                        onClick = {
+                            isCustom = false
+                            viewModel.onEvent(
+                                AddChallengeEvent.Frequency(
+                                    OccurrenceSelection(Occurrence.DAILY, emptySet())
+                                )
+                            )
+                        }
+                    )
+                    ScheduleModeChip(
+                        label = "Specific days",
+                        selected = isCustom,
+                        modifier = Modifier.weight(1f),
+                        onClick = { isCustom = true }
+                    )
+                }
+
+                if (isCustom) {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(
+                            text = "Choose active days of the week",
+                            style = MaterialTheme.typography.bodySmall.copy(
+                                color = colorScheme.onSurface.copy(alpha = 0.7f)
+                            )
+                        )
+                        DayOfWeekSelectionScreen(viewModel = viewModel)
+                    }
+                }
+
+                Button(
+                    onClick = onOk,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(46.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = FreqGold,
+                        contentColor = FreqInk
+                    )
+                ) {
+                    Text(
+                        text = "Done",
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
+                    )
+                }
             }
         }
     }
 }
 
 @Composable
-fun DayOfWeekSelectionRow(
-    dayOfWeek: String,
-    checkedState: Boolean,
-    onStateChange: (Boolean) -> Unit
+private fun ScheduleModeChip(
+    label: String,
+    selected: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(56.dp)
-            .toggleable(
-                value = checkedState,
-                onValueChange = { onStateChange(!checkedState) },
-                role = Role.Checkbox
-            )
-            .padding(horizontal = 8.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Checkbox(
-            checked = checkedState,
-            onCheckedChange = null // null recommended for accessibility with screenreaders
+    Surface(
+        onClick = onClick,
+        modifier = modifier.height(42.dp),
+        shape = RoundedCornerShape(12.dp),
+        color = if (selected) FreqGold else FreqSubtle,
+        border = BorderStroke(
+            1.dp,
+            if (selected) FreqGold else colorScheme.onSurface.copy(alpha = 0.14f)
         )
-        Text(
-            text = dayOfWeek,
-            style = MaterialTheme.typography.bodySmall,
-            modifier = Modifier.padding(start = 8.dp)
-        )
-    }
-}
-
-@Composable
-fun DayOfWeekSelectionScreen(viewModel: AddScreenViewModel) {
-    val daysOfWeek = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
-    val selectedDays = viewModel.selectedDays.value
-
-/*if (viewModel.frequency.value.frequency.selectedDays.isNotEmpty()){
-    selectedDays.addAll(viewModel.frequency.value.frequency.selectedDays.map { it.name })
-}*/
-
-
-    LazyVerticalGrid(
-        columns = GridCells.Fixed(2),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
     ) {
-        items(daysOfWeek) { day ->
-            DayOfWeekSelectionRow(
-                dayOfWeek = day,
-                checkedState = selectedDays.contains(day),
-                onStateChange = { isChecked ->
-                    if (isChecked) {
-                        viewModel.addDay(day)
-
-                    } else {
-                        viewModel.removeDay(day)
-                    }
-                }
+        Box(contentAlignment = Alignment.Center) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelLarge.copy(
+                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                    color = if (selected) FreqInk else colorScheme.onSurface.copy(alpha = 0.85f)
+                )
             )
         }
     }
 }
 
+@Composable
+fun DayOfWeekSelectionScreen(viewModel: AddScreenViewModel) {
+    val daysOfWeek = listOf(
+        "Mon" to "M",
+        "Tue" to "T",
+        "Wed" to "W",
+        "Thu" to "T",
+        "Fri" to "F",
+        "Sat" to "S",
+        "Sun" to "S"
+    )
+    val selectedDays = viewModel.selectedDays.value
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        daysOfWeek.forEach { (abbr, shortLabel) ->
+            val isSelected = selectedDays.contains(abbr)
+            Box(
+                modifier = Modifier
+                    .size(38.dp)
+                    .clip(CircleShape)
+                    .background(if (isSelected) FreqGold else FreqSubtle)
+                    .border(
+                        width = 1.dp,
+                        color = if (isSelected) FreqGold else colorScheme.onSurface.copy(alpha = 0.18f),
+                        shape = CircleShape
+                    )
+                    .clickable {
+                        if (isSelected) {
+                            if (selectedDays.size > 1) {
+                                viewModel.removeDay(abbr)
+                            }
+                        } else {
+                            viewModel.addDay(abbr)
+                        }
+                    },
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = shortLabel,
+                    style = MaterialTheme.typography.labelLarge.copy(
+                        fontWeight = FontWeight.Bold,
+                        color = if (isSelected) FreqInk else colorScheme.onSurface.copy(alpha = 0.8f)
+                    )
+                )
+            }
+        }
+    }
+}
