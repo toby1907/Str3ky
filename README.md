@@ -27,22 +27,23 @@ A  productivity and time management app designed to help users build positive ha
 
 
 ## Screenshots
-| ::::::::::::::::::::::::::::::::::::::::  |    ::::::::::::::::::::::::::::::::::::::::    |  ::::::::::::::::::::::::::::::::::::::::   |     ::::::::::::::::::::::::::::::::::::::::      |        ::::::::::::::::::::::::::::::::::::::::         |             ::::::::::::::::::::::::::::::::::::::::              |
-|:-----------------------------------------:|:----------------------------------------------:|:-------------------------------------------:|:-------------------------------------------------:|:-------------------------------------------------------:|:-----------------------------------------------------------------:|
-| ![Home Screen](./screenshots/home2.1.jpg) | ![Progress screen](./screenshots/progress.jpg) | ![focus setting](./screenshots/setting.jpg) | ![focus session](./screenshots/focus_session.jpg) | ![Complete Screen](./screenshots/completion_screen.jpg) | ![Congratulation Screen](./screenshots/congratulation_screen.jpg) |
+<!-- SCREENSHOTS_START -->
+| Home | Daily Progress | Focus Setup | Focus Session | Completion | Achievements |
+|:---:|:---:|:---:|:---:|:---:|:---:|
+| ![Home Screen](./screenshots/home2.1.jpg) | ![Daily Progress](./screenshots/progress.jpg) | ![Focus Setup](./screenshots/setting.jpg) | ![Focus Session](./screenshots/focus_session.jpg) | ![Completion Screen](./screenshots/completion_screen.jpg) | ![Achievements Screen](./screenshots/congratulation_screen.jpg) |
+<!-- SCREENSHOTS_END -->
 
 ## Setup Instructions
 
 1. **Clone the repository to your local machine.**
 ```bash
-git clone  https://github.com/toby1907/Str3ky.git
+git clone https://github.com/toby1907/Str3ky.git
 
 cd Str3ky/
 ```
 2. **Open in Android Studio**
 - Open Android Studio
-- Select `File` > `Open...`
-```
+- Select `File` > `Open...` and choose the `Str3ky/` folder
 3. **Build and run the app**
 - Ensure your Android device or emulator is set up.
 - Click on the `Run` button or use `Shift + F10`.
