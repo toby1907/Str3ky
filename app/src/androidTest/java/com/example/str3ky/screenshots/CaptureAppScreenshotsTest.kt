@@ -15,6 +15,7 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.LargeTest
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
 import com.example.str3ky.MainActivity
 import com.example.str3ky.data.DayProgress
@@ -237,8 +238,8 @@ class CaptureAppScreenshotsTest {
         )
         ActivityScenario.launch<MainActivity>(doneIntent).use {
             waitForText("Continue")
-            // Let hero ring & spoken reveal animation settle
-            SystemClock.sleep(1_800)
+            // Let hero ring & SpokenRevealText typewriter finish completely
+            SystemClock.sleep(2_800)
             snap("completion_screen")
         }
 
@@ -257,6 +258,7 @@ class CaptureAppScreenshotsTest {
     }
 
     private fun waitForText(text: String, timeoutMillis: Long = 15_000L) {
+        dismissSystemErrorDialogs()
         composeRule.waitUntil(timeoutMillis = timeoutMillis) {
             composeRule.onAllNodesWithText(text, substring = true)
                 .fetchSemanticsNodes()
@@ -266,7 +268,18 @@ class CaptureAppScreenshotsTest {
         SystemClock.sleep(700)
     }
 
+    private fun dismissSystemErrorDialogs() {
+        val closeButton = device.findObject(By.text("Close app"))
+            ?: device.findObject(By.text("Wait"))
+        if (closeButton != null) {
+            closeButton.click()
+            device.waitForIdle(1_500)
+            SystemClock.sleep(400)
+        }
+    }
+
     private fun snap(name: String) {
+        dismissSystemErrorDialogs()
         val localFile = File(localScreenshotDir, "$name.png")
         val ok = device.takeScreenshot(localFile)
         assertTrue("Failed to capture screenshot: ${localFile.absolutePath}", ok && localFile.exists())
