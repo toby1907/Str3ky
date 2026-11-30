@@ -63,11 +63,23 @@ class AlarmReceiver : BroadcastReceiver() {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
 
+        val title = context.getString(R.string.reminder_title)
+        val body = context.getString(R.string.reminder_body)
         return NotificationCompat.Builder(context, CHANNEL_ID)
-            .setContentTitle(context.getString(R.string.reminder_title))
-            .setContentText(context.getString(R.string.reminder_body))
             .setSmallIcon(R.drawable.baseline_timer_24)
+            .setColor(0xFFD9C76F.toInt())
+            .setSubText("Daily Reminder")
+            .setContentTitle(title)
+            .setContentText(body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setContentIntent(pendingIntent)
+            .addAction(
+                R.drawable.play_arrow_fill1_wght400_grad0_opsz24,
+                "Start Session",
+                pendingIntent
+            )
             .setAutoCancel(true)
     }
 

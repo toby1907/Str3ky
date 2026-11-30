@@ -60,22 +60,32 @@ class TimerService : Service() {
                             try {
                                 val timerStates = countdownTimerManager.combinedFlow.first()
                                 val isRunning = (countdownTimerManager.timerState.value == TimerState.Running) && countdownTimerManager.sessionInProgress()
+                                val targetMillis = countdownTimerManager.currentTimeTargetInMillisFlow.value
+                                val goalTitle = countdownTimerManager._goalState.value.goal?.title
+                                val configuredDuration = countdownTimerManager.sessionDuration.value
                                 if (isRunning) {
-                                    notificationHelper.updateTimerServiceNotification(
-                                        timerStates.currentPhase,
-                                        timerStates.timeLeftInMillis,
-                                        true,
-                                        timerStates.goalId,
-                                        timerStates.totalFocusSet,
-                                        millisecondsToMinutes(timerStates.timeLeftInMillis),
-                                        timerStates.progressDate,
-                                        timerStates.focusCompleted,
-                                        timerStates.breakCompleted
-                                    )
-                                } else {
-                                    notificationHelper.showResumeTimerNotification(
+                                    notificationHelper.updateTimerServiceNotificationRich(
                                         currentPhase = timerStates.currentPhase,
                                         timeLeftInMillis = timerStates.timeLeftInMillis,
+                                        targetTimeInMillis = targetMillis,
+                                        timerRunning = true,
+                                        goalId = timerStates.goalId,
+                                        goalTitle = goalTitle,
+                                        totalSessions = timerStates.totalFocusSet,
+                                        sessionDuration = configuredDuration,
+                                        progressDate = timerStates.progressDate,
+                                        focusCompleted = timerStates.focusCompleted,
+                                        breakCompleted = timerStates.breakCompleted
+                                    )
+                                } else {
+                                    notificationHelper.showResumeTimerNotificationRich(
+                                        currentPhase = timerStates.currentPhase,
+                                        timeLeftInMillis = timerStates.timeLeftInMillis,
+                                        targetTimeInMillis = targetMillis,
+                                        goalId = timerStates.goalId,
+                                        goalTitle = goalTitle,
+                                        sessionDuration = configuredDuration,
+                                        progressDate = timerStates.progressDate,
                                         focusCompleted = timerStates.focusCompleted,
                                         breakCompleted = timerStates.breakCompleted,
                                         totalSessions = timerStates.totalFocusSet.coerceAtLeast(1)
@@ -170,17 +180,23 @@ class TimerService : Service() {
                         return@collectLatest
                     }
 
+                    val targetMillis = countdownTimerManager.currentTimeTargetInMillisFlow.value
+                    val goalTitle = countdownTimerManager._goalState.value.goal?.title
+                    val configuredDuration = countdownTimerManager.sessionDuration.value
+
                     if (isRunning) {
-                        notificationHelper.updateTimerServiceNotification(
-                            timerStates.currentPhase,
-                            timerStates.timeLeftInMillis,
-                            true,
-                            timerStates.goalId,
-                            timerStates.totalFocusSet,
-                            millisecondsToMinutes(timerStates.timeLeftInMillis),
-                            timerStates.progressDate,
-                            timerStates.focusCompleted,
-                            timerStates.breakCompleted
+                        notificationHelper.updateTimerServiceNotificationRich(
+                            currentPhase = timerStates.currentPhase,
+                            timeLeftInMillis = timerStates.timeLeftInMillis,
+                            targetTimeInMillis = targetMillis,
+                            timerRunning = true,
+                            goalId = timerStates.goalId,
+                            goalTitle = goalTitle,
+                            totalSessions = timerStates.totalFocusSet,
+                            sessionDuration = configuredDuration,
+                            progressDate = timerStates.progressDate,
+                            focusCompleted = timerStates.focusCompleted,
+                            breakCompleted = timerStates.breakCompleted
                         )
                         // Clear any stale resume notification
                         notificationHelper.removeResumeTimerNotification()
@@ -195,9 +211,14 @@ class TimerService : Service() {
                             // Remove any running notification first to avoid showing a stale running notification
                             notificationHelper.removeTimerServiceNotification()
                             // Show resume notification when paused
-                            notificationHelper.showResumeTimerNotification(
+                            notificationHelper.showResumeTimerNotificationRich(
                                 currentPhase = timerStates.currentPhase,
                                 timeLeftInMillis = timerStates.timeLeftInMillis,
+                                targetTimeInMillis = targetMillis,
+                                goalId = timerStates.goalId,
+                                goalTitle = goalTitle,
+                                sessionDuration = configuredDuration,
+                                progressDate = timerStates.progressDate,
                                 focusCompleted = timerStates.focusCompleted,
                                 breakCompleted = timerStates.breakCompleted,
                                 totalSessions = timerStates.totalFocusSet.coerceAtLeast(1)
