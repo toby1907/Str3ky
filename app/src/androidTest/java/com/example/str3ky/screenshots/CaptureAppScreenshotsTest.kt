@@ -24,13 +24,10 @@ import com.example.str3ky.data.GoalDatabase
 import com.example.str3ky.data.Occurrence
 import com.example.str3ky.data.OccurrenceSelection
 import com.example.str3ky.data.User
+import com.example.str3ky.di.AppModule
 import com.example.str3ky.repository.SettingsRepository
 import com.example.str3ky.toStartOfDayMillis
 import com.example.str3ky.ui.achievements.Achievements
-import dagger.hilt.EntryPoint
-import dagger.hilt.InstallIn
-import dagger.hilt.android.EntryPointAccessors
-import dagger.hilt.components.SingletonComponent
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -49,13 +46,6 @@ import java.util.concurrent.TimeUnit
 @LargeTest
 @RunWith(AndroidJUnit4::class)
 class CaptureAppScreenshotsTest {
-
-    @EntryPoint
-    @InstallIn(SingletonComponent::class)
-    interface ScreenshotEntryPoint {
-        fun goalDatabase(): GoalDatabase
-        fun settingsRepository(): SettingsRepository
-    }
 
     @get:Rule
     val composeRule = createEmptyComposeRule()
@@ -86,12 +76,8 @@ class CaptureAppScreenshotsTest {
         }
         screenshotDir = dir
 
-        val entryPoint = EntryPointAccessors.fromApplication(
-            appContext,
-            ScreenshotEntryPoint::class.java
-        )
-        val db = entryPoint.goalDatabase()
-        val settings = entryPoint.settingsRepository()
+        val db = GoalDatabase.getInstance(appContext)
+        val settings = SettingsRepository(AppModule.provideDataStore(appContext))
 
         todayStartMillis = System.currentTimeMillis().toStartOfDayMillis()
 
