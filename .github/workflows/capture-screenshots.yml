@@ -57,9 +57,9 @@ jobs:
             # Run only the screenshot capture instrumentation test (single line required by android-emulator-runner)
             bash ./gradlew connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.example.str3ky.screenshots.CaptureAppScreenshotsTest --no-daemon
 
-            # Pull captured lossless PNGs from emulator storage
-            mkdir -p captured-screenshots
-            adb pull /sdcard/Android/data/com.toby1907.str3ky/files/screenshots/. captured-screenshots/
+            # Pull captured lossless PNGs from emulator /data/local/tmp
+            rm -rf captured-screenshots
+            adb pull /data/local/tmp/str3ky-screenshots captured-screenshots
             ls -la captured-screenshots/
 
       - name: Upload lossless PNG screenshots artifact (Play Store ready)
