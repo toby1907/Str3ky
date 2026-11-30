@@ -3,23 +3,39 @@ package com.example.str3ky.ui.done
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.keyframes
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.EmojiEvents
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -29,6 +45,7 @@ import androidx.compose.material3.MaterialTheme.colorScheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -38,25 +55,37 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavHostController
 import com.example.str3ky.R
+import com.example.str3ky.millisecondsToMinutes
 import com.example.str3ky.toMinutes
 import com.example.str3ky.ui.nav.ACHIEVEMENTS_SCREEN
 import com.example.str3ky.ui.nav.MAIN_SCREEN
 import com.example.str3ky.ui.nav.PROGRESS_SCREEN
 import kotlinx.coroutines.delay
+
+private val DoneGold = Color(0xFFD9C76F)
+private val DoneGoldSoft = Color(0xFFF3E49D)
+private val DoneInk = Color(0xFF15130B)
+private val DoneCard = Color(0xFF211F16)
+private val DoneBannerBg = Color(0xFF282313)
+private val DoneGreen = Color(0xFF6EE7B7)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -68,7 +97,15 @@ fun CompletedScreen(
     val unlocked by viewModel.unlockedAchievements.collectAsState()
     val currentGoalId by viewModel.currentGoalId.collectAsState()
     val currentProgressDate by viewModel.progressDate.collectAsState()
+    val dayHourSpent by viewModel.dayHourSpent.collectAsState()
+    val streakValue by viewModel.completedStreak.collectAsState()
     var showBanner by remember { mutableStateOf(unlocked.isNotEmpty()) }
+
+    val goal = viewModel.goal.value.goal
+    val dailyTargetMinutes = goal?.focusSet?.toMinutes() ?: 0L
+    val dayMinutesSpent = dayHourSpent.toMinutes()
+    val remainingMinutes = (dailyTargetMinutes - dayMinutesSpent).coerceAtLeast(0L)
+    val dailyGoalMet = remainingMinutes <= 5L
 
     LaunchedEffect(unlocked) {
         showBanner = unlocked.isNotEmpty()
@@ -83,45 +120,155 @@ fun CompletedScreen(
     }
 
     Scaffold(
-        topBar = {},
-        content = { paddingValues ->
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(paddingValues),
-                verticalArrangement = Arrangement.Top,
-                horizontalAlignment = Alignment.CenterHorizontally
+        containerColor = colorScheme.background,
+        bottomBar = {
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                color = colorScheme.background,
+                border = BorderStroke(1.dp, colorScheme.onSurface.copy(alpha = 0.08f))
             ) {
-                Spacer(modifier = Modifier.height(16.dp))
-
-                if (showBanner && unlocked.isNotEmpty()) {
-                    AchievementBanner(
-                        achievements = unlocked.map { it.name },
-                        onViewAllClick = {
-                            showBanner = false
-                            nav.navigate(ACHIEVEMENTS_SCREEN)
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .navigationBarsPadding()
+                        .padding(horizontal = 20.dp, vertical = 12.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Button(
+                        onClick = {
+                            navigateToGoalDetailFromCompletion(
+                                nav = nav,
+                                goalId = currentGoalId,
+                                progressDate = currentProgressDate
+                            )
                         },
-                        onDismiss = { showBanner = false }
-                    )
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(52.dp),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = DoneGold,
+                            contentColor = DoneInk
+                        )
+                    ) {
+                        Text(
+                            text = "Continue",
+                            style = MaterialTheme.typography.titleSmall.copy(
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 16.sp
+                            )
+                        )
+                    }
 
-                    Spacer(modifier = Modifier.height(16.dp))
+                    TextButton(
+                        onClick = {
+                            nav.navigate(MAIN_SCREEN) {
+                                popUpTo(MAIN_SCREEN) { inclusive = false }
+                                launchSingleTop = true
+                            }
+                        }
+                    ) {
+                        Text(
+                            text = "Back to Home",
+                            style = MaterialTheme.typography.labelLarge.copy(
+                                color = colorScheme.onSurface.copy(alpha = 0.68f)
+                            )
+                        )
+                    }
+                }
+            }
+        }
+    ) { paddingValues ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(paddingValues)
+                .statusBarsPadding()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp, vertical = 16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(20.dp)
+        ) {
+            if (showBanner && unlocked.isNotEmpty()) {
+                AchievementBanner(
+                    achievements = unlocked.map { it.name },
+                    onViewAllClick = {
+                        showBanner = false
+                        nav.navigate(ACHIEVEMENTS_SCREEN)
+                    },
+                    onDismiss = { showBanner = false }
+                )
+            }
+
+            // Celebratory header
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                val badgeColor = if (dailyGoalMet) DoneGreen else DoneGold
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = badgeColor.copy(alpha = 0.14f),
+                    border = BorderStroke(1.dp, badgeColor.copy(alpha = 0.42f))
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.CheckCircle,
+                            contentDescription = null,
+                            tint = badgeColor,
+                            modifier = Modifier.size(15.dp)
+                        )
+                        Text(
+                            text = if (dailyGoalMet) "DAILY GOAL MET" else "SESSION COMPLETE",
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 1.sp,
+                                color = badgeColor
+                            )
+                        )
+                    }
                 }
 
                 Text(
-                    text = "Daily Challenge Completed!",
-                    style = TextStyle(
-                        fontSize = 24.sp,
-                        fontWeight = FontWeight(700),
-                        color = colorScheme.onPrimaryContainer,
-                    )
+                    text = if (dailyGoalMet) "Daily Challenge Completed!" else "Nice Focus Session!",
+                    style = MaterialTheme.typography.headlineSmall.copy(
+                        fontWeight = FontWeight.Bold,
+                        color = colorScheme.onSurface
+                    ),
+                    textAlign = TextAlign.Center
                 )
 
-                Spacer(modifier = Modifier.padding(24.dp))
-
-                Timer(viewModel = viewModel, sessionDuration = sessionDuration, nav = nav)
+                if (!goal?.title.isNullOrBlank()) {
+                    Text(
+                        text = goal?.title.orEmpty(),
+                        style = MaterialTheme.typography.bodyMedium.copy(
+                            color = DoneGoldSoft.copy(alpha = 0.85f),
+                            fontWeight = FontWeight.Medium
+                        ),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        textAlign = TextAlign.Center
+                    )
+                }
             }
+
+            // Hero ring + stats + mascot speech card
+            CompletionHeroSection(
+                goalDaysCompleted = goal?.progress?.count { it.completed } ?: 0,
+                goalTotalDays = (goal?.progress?.size ?: 0).coerceAtLeast(goal?.noOfDays ?: 0),
+                streakValue = streakValue,
+                sessionDurationMillis = sessionDuration,
+                dayMinutesSpent = dayMinutesSpent,
+                remainingMinutes = remainingMinutes,
+                dailyGoalMet = dailyGoalMet
+            )
         }
-    )
+    }
 }
 
 @Composable
@@ -131,73 +278,108 @@ private fun AchievementBanner(
     onDismiss: () -> Unit
 ) {
     Surface(
-        color = colorScheme.primaryContainer,
-        contentColor = colorScheme.onPrimaryContainer,
-        shape = RoundedCornerShape(12.dp),
-        shadowElevation = 4.dp,
-        modifier = Modifier
-            .padding(horizontal = 16.dp)
+        modifier = Modifier.fillMaxWidth(),
+        color = DoneBannerBg,
+        shape = RoundedCornerShape(18.dp),
+        border = BorderStroke(1.2.dp, DoneGold.copy(alpha = 0.55f))
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
+        Column(
             modifier = Modifier
-                .padding(horizontal = 16.dp, vertical = 12.dp)
+                .fillMaxWidth()
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Column(
-                modifier = Modifier.weight(1f)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text(
-                    text = stringResource(id = R.string.reward_unlocked),
-                    style = TextStyle(
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = colorScheme.onPrimaryContainer
+                Box(
+                    modifier = Modifier
+                        .size(38.dp)
+                        .clip(CircleShape)
+                        .background(DoneGold.copy(alpha = 0.18f))
+                        .border(1.dp, DoneGold.copy(alpha = 0.45f), CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.EmojiEvents,
+                        contentDescription = null,
+                        tint = DoneGold,
+                        modifier = Modifier.size(20.dp)
                     )
-                )
-                Spacer(modifier = Modifier.height(4.dp))
+                }
 
-                val list = achievements.take(3)
-                for ((index, name) in list.withIndex()) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            painter = painterResource(id = R.drawable.baseline_timer_24),
-                            contentDescription = null,
-                            tint = colorScheme.onPrimaryContainer,
-                            modifier = Modifier.size(18.dp)
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(id = R.string.reward_unlocked),
+                        style = MaterialTheme.typography.titleSmall.copy(
+                            fontWeight = FontWeight.Bold,
+                            color = DoneGoldSoft
                         )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = name,
-                            style = TextStyle(
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.Medium,
-                                color = colorScheme.onPrimaryContainer
-                            )
+                    )
+                    Text(
+                        text = "${achievements.size} new ${if (achievements.size == 1) "badge" else "badges"} earned",
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            color = colorScheme.onSurface.copy(alpha = 0.7f)
                         )
-                    }
-                    if (index < list.lastIndex) Spacer(modifier = Modifier.height(2.dp))
+                    )
+                }
+
+                IconButton(
+                    onClick = onDismiss,
+                    modifier = Modifier.size(28.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Close,
+                        contentDescription = "Dismiss",
+                        tint = colorScheme.onSurface.copy(alpha = 0.7f),
+                        modifier = Modifier.size(18.dp)
+                    )
                 }
             }
 
-            Column(
-                horizontalAlignment = Alignment.End
-            ) {
-                IconButton(onClick = onDismiss) {
-                    Text(
-                        text = "✕",
-                        style = TextStyle(fontSize = 18.sp, color = colorScheme.onPrimaryContainer)
-                    )
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                achievements.take(3).forEach { name ->
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Star,
+                            contentDescription = null,
+                            tint = DoneGold,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Text(
+                            text = name,
+                            style = MaterialTheme.typography.bodySmall.copy(
+                                fontWeight = FontWeight.SemiBold,
+                                color = colorScheme.onSurface
+                            ),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
+            }
 
-                Spacer(modifier = Modifier.height(4.dp))
-
-                Button(onClick = onViewAllClick) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End
+            ) {
+                Button(
+                    onClick = onViewAllClick,
+                    shape = RoundedCornerShape(10.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = DoneGold,
+                        contentColor = DoneInk
+                    )
+                ) {
                     Text(
                         text = stringResource(id = R.string.view_all),
-                        style = TextStyle(
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = colorScheme.onPrimary
+                        style = MaterialTheme.typography.labelLarge.copy(
+                            fontWeight = FontWeight.Bold
                         )
                     )
                 }
@@ -207,136 +389,216 @@ private fun AchievementBanner(
 }
 
 @Composable
-private fun Timer(
-    modifier: Modifier = Modifier,
-    viewModel: DoneScreenViewModel,
-    sessionDuration: Long,
-    nav: NavHostController
+private fun CompletionHeroSection(
+    goalDaysCompleted: Int,
+    goalTotalDays: Int,
+    streakValue: Int,
+    sessionDurationMillis: Long,
+    dayMinutesSpent: Long,
+    remainingMinutes: Long,
+    dailyGoalMet: Boolean
 ) {
+    val targetProgress = if (goalTotalDays > 0) {
+        (goalDaysCompleted.toFloat() / goalTotalDays.toFloat()).coerceIn(0f, 1f)
+    } else 0f
+
+    var animateRing by remember { mutableStateOf(false) }
+    LaunchedEffect(targetProgress) {
+        animateRing = true
+    }
+    val animatedProgress by animateFloatAsState(
+        targetValue = if (animateRing) targetProgress else 0f,
+        animationSpec = tween(durationMillis = 850),
+        label = "done_ring_progress"
+    )
+
+    val ringColor = if (dailyGoalMet) DoneGreen else DoneGold
+    val sessionMinutes = millisecondsToMinutes(sessionDurationMillis)
+    val sessionLabel = formatMinutesLabel(sessionMinutes.toLong())
+    val todayLabel = formatMinutesLabel(dayMinutesSpent.coerceAtLeast(sessionMinutes.toLong()))
+    val streakLabel = if (streakValue == 1) "1 day streak" else "$streakValue days streak"
+
     Column(
-        verticalArrangement = Arrangement.spacedBy(48.dp),
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(22.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
+        // Glowing progress ring + dancing flame mascot
         Box(
-            modifier
-                .padding(0.dp)
-                .width(235.dp)
-                .height(235.dp),
+            modifier = Modifier
+                .size(236.dp)
+                .background(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            ringColor.copy(alpha = 0.22f),
+                            ringColor.copy(alpha = 0.05f),
+                            Color.Transparent
+                        )
+                    ),
+                    shape = CircleShape
+                ),
             contentAlignment = Alignment.Center
         ) {
+            // Track ring
+            CircularProgressIndicator(
+                progress = { 1f },
+                modifier = Modifier
+                    .size(216.dp)
+                    .scale(scaleX = -1f, scaleY = 1f),
+                strokeWidth = 14.dp,
+                strokeCap = StrokeCap.Round,
+                color = ringColor.copy(alpha = 0.16f)
+            )
+            // Active progress ring
+            CircularProgressIndicator(
+                progress = { animatedProgress },
+                modifier = Modifier
+                    .size(216.dp)
+                    .scale(scaleX = -1f, scaleY = 1f),
+                strokeWidth = 14.dp,
+                strokeCap = StrokeCap.Round,
+                color = ringColor
+            )
 
-            Box() {
-
-                val daysCompleted = viewModel.goal.value.goal?.progress?.count { it.completed }?:0
-                val totalDays =viewModel.goal.value.goal?.noOfDays?:0
-                val progress = if (totalDays > 0) daysCompleted.toFloat() / totalDays.toFloat() else 0f
-
-                CircularProgressIndicator(
-                    progress = { progress },
-                    modifier = modifier
-                        .fillMaxSize()
-                        .scale(scaleX = -1f, scaleY = 1f),
-                    strokeWidth = 16.dp,
-                    strokeCap = StrokeCap.Round
-                )
-                //background
-                CircularProgressIndicator(
-                    progress = { 1f },
-                    modifier = modifier
-                        .fillMaxSize()
-                        .scale(scaleX = -1f, scaleY = 1f),
-                    strokeWidth = 16.dp,
-                    strokeCap = StrokeCap.Round,
-                    color = MaterialTheme.colorScheme.primary.copy(alpha = .25f)
-                )
-            }
             Column(
                 verticalArrangement = Arrangement.Center,
-                horizontalAlignment = Alignment.CenterHorizontally,
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Box(
-                    modifier = Modifier
-                        .size(width = 70.dp, height = 84.dp)
+                    modifier = Modifier.size(width = 68.dp, height = 80.dp)
                 ) {
                     DancingHeadIcon(modifier = Modifier.fillMaxSize())
                 }
-                val streakValue = viewModel.completedStreak.collectAsState()
-                val text = if (streakValue.value > 1) {
-                    "${streakValue.value} days streak"
-                } else {
-                    "${streakValue.value} day streak"
-                }
+                Spacer(modifier = Modifier.height(4.dp))
                 Text(
-
-                    text,
-                    style = TextStyle(
-                        fontSize = 24.sp,
-                        fontWeight = FontWeight(700),
-                        color = MaterialTheme.colorScheme.primary,
+                    text = streakLabel,
+                    style = MaterialTheme.typography.titleLarge.copy(
+                        fontWeight = FontWeight.Bold,
+                        color = DoneGoldSoft
                     )
                 )
+                if (goalTotalDays > 0) {
+                    Text(
+                        text = "$goalDaysCompleted / $goalTotalDays days",
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            color = colorScheme.onSurface.copy(alpha = 0.65f)
+                        )
+                    )
+                }
             }
         }
 
-
+        // Compact stats strip
         Row(
-            horizontalArrangement = Arrangement.Center,
-            verticalAlignment = Alignment.CenterVertically
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            DancingSpeechHead()
-            Spacer(modifier = Modifier.width(12.dp))
+            CompletionStatCard(
+                modifier = Modifier.weight(1f),
+                label = "SESSION",
+                value = sessionLabel,
+                accent = DoneGold
+            )
+            CompletionStatCard(
+                modifier = Modifier.weight(1f),
+                label = "TODAY",
+                value = todayLabel,
+                accent = DoneGoldSoft
+            )
+            CompletionStatCard(
+                modifier = Modifier.weight(1f),
+                label = "PROGRESS",
+                value = "${(targetProgress * 100).toInt()}%",
+                accent = if (dailyGoalMet) DoneGreen else DoneGold
+            )
+        }
+
+        // Mascot speech bubble card
+        val speechMessage = if (dailyGoalMet) {
+            "You've met your daily goal! Your streak is burning bright."
+        } else {
+            "$remainingMinutes min remaining to meet your daily goal. Keep the momentum!"
+        }
+
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(18.dp),
+            color = DoneCard,
+            border = BorderStroke(1.dp, DoneGold.copy(alpha = 0.28f))
+        ) {
             Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Start,
                 modifier = Modifier
-                    .width(203.dp)
-                    .height(76.dp)
-                    .background(
-                        color = colorScheme.onPrimary,
-                        shape = RoundedCornerShape(size = 8.dp)
-                    )
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-
-
-                val dayHourSpent = viewModel.dayHourSpent.collectAsState().value.toMinutes()
-                val textValue = if (((viewModel.goal.value.goal?.focusSet?.toMinutes()
-                        ?.minus(dayHourSpent)) ?: 0) <= 5
-                ){
-                    "You've met your daily goal!"
-                }
-                else "${viewModel.goal.value.goal?.focusSet?.toMinutes()?.minus(dayHourSpent)?:0} remaining to meet your daily goal"
+                DancingSpeechHead(modifier = Modifier.size(48.dp))
                 SpokenRevealText(
-                    text = textValue,
+                    text = speechMessage,
                     style = TextStyle(
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight(500),
-                        color = colorScheme.primary,
-                        textAlign = TextAlign.Start,
+                        fontSize = 14.sp,
+                        lineHeight = 20.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = colorScheme.onSurface.copy(alpha = 0.92f),
+                        textAlign = TextAlign.Start
                     ),
                     maxLines = 3,
+                    modifier = Modifier.weight(1f)
                 )
             }
         }
-        Button(modifier = Modifier
-            .background(
-                color = MaterialTheme.colorScheme.primary,
-                shape = RoundedCornerShape(size = 4.dp)
-            ),
-                onClick = {
-                    navigateToGoalDetailFromCompletion(
-                        nav = nav,
-                        goalId = viewModel.currentGoalId.value,
-                        progressDate = viewModel.progressDate.value
-                    )
-                }) {
-                Text(text = "Continue",
-                    style = TextStyle(
-                        fontSize = 16.sp,
-                        color = MaterialTheme.colorScheme.onPrimary,
-                        textAlign = TextAlign.Center,
-                    )
-                )
+    }
+}
+
+@Composable
+private fun CompletionStatCard(
+    modifier: Modifier = Modifier,
+    label: String,
+    value: String,
+    accent: Color
+) {
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(14.dp),
+        color = DoneCard,
+        border = BorderStroke(1.dp, colorScheme.onSurface.copy(alpha = 0.08f))
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 10.dp, vertical = 12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(3.dp)
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontSize = 10.sp,
+                    letterSpacing = 0.8.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = colorScheme.onSurface.copy(alpha = 0.55f)
+                ),
+                maxLines = 1
+            )
+            Text(
+                text = value,
+                style = MaterialTheme.typography.titleMedium.copy(
+                    fontWeight = FontWeight.Bold,
+                    color = accent
+                ),
+                maxLines = 1
+            )
         }
+    }
+}
+
+private fun formatMinutesLabel(minutes: Long): String {
+    return when {
+        minutes <= 0L -> "Done"
+        minutes >= 60L && minutes % 60L == 0L -> "${minutes / 60L}h"
+        minutes > 60L -> "${minutes / 60L}h ${minutes % 60L}m"
+        else -> "${minutes}m"
     }
 }
 
@@ -389,7 +651,7 @@ private fun DancingHeadIcon(modifier: Modifier = Modifier) {
 
     Image(
         painter = painterResource(id = R.drawable.main_flame_img),
-        contentDescription = "",
+        contentDescription = null,
         modifier = modifier.graphicsLayer {
             rotationZ = rotation
             translationY = bounce
@@ -434,7 +696,7 @@ private fun DancingSpeechHead(modifier: Modifier = Modifier) {
     )
     Image(
         painter = painterResource(id = R.drawable.blob),
-        contentDescription = "",
+        contentDescription = null,
         modifier = modifier.graphicsLayer {
             rotationZ = rotation
             translationY = bounce
@@ -446,14 +708,15 @@ private fun DancingSpeechHead(modifier: Modifier = Modifier) {
 private fun SpokenRevealText(
     text: String,
     style: TextStyle,
-    maxLines: Int
+    maxLines: Int,
+    modifier: Modifier = Modifier
 ) {
     var visibleCount by remember(text) { mutableStateOf(0) }
 
     LaunchedEffect(text) {
         visibleCount = 0
         while (visibleCount < text.length) {
-            delay(25)
+            delay(22)
             visibleCount++
         }
     }
@@ -464,9 +727,7 @@ private fun SpokenRevealText(
         text = shown + cursor,
         style = style,
         maxLines = maxLines,
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(horizontal = 12.dp, vertical = 8.dp)
+        modifier = modifier
     )
 }
 
@@ -483,7 +744,7 @@ private fun navigateToGoalDetailFromCompletion(
 
     nav.navigate(destination) {
         popUpTo(MAIN_SCREEN) {
-                inclusive = false
+            inclusive = false
         }
         launchSingleTop = true
     }

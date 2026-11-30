@@ -11,6 +11,7 @@ import com.example.str3ky.data.CountdownTimerManager
 import com.example.str3ky.data.DayProgress
 import com.example.str3ky.repository.GoalRepositoryImpl
 import com.example.str3ky.repository.UserRepositoryImpl
+import com.example.str3ky.toStartOfDayMillis
 import com.example.str3ky.ui.add_challenge_screen.GoalScreenState
 import com.example.str3ky.ui.add_challenge_screen.GoalState
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -71,7 +72,7 @@ class DoneScreenViewModel @Inject constructor(
 
         viewModelScope.launch {
             userRepository.getUser().collect{ user ->
-                currentUserId = user.first().id
+                currentUserId = user.firstOrNull()?.id
 
             }}
 
@@ -140,9 +141,11 @@ sessionDurationState.value = sessionDuration
                     viewModelScope.launch {
                         goalRepository.getGoal(currentGoalId.value).collect { goal ->
                             if (goal != null) {
-                                dayHourSpentFlow.value = goal.progress.find { it.date == progressDate.value }?.hoursSpent ?: 0.0
-
-
+                                val targetDayStart = progressDate.value.toStartOfDayMillis()
+                                val matchingDay = goal.progress.find {
+                                    it.date == progressDate.value || it.date.toStartOfDayMillis() == targetDayStart
+                                }
+                                dayHourSpentFlow.value = matchingDay?.hoursSpent ?: 0.0
                             }
 
                             if (goal != null) {
