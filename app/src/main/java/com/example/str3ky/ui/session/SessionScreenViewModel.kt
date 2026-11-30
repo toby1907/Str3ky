@@ -1,6 +1,7 @@
 package com.example.str3ky.ui.session
 
 import android.util.Log
+import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
@@ -53,6 +54,8 @@ class SessionScreenViewModel
     private val _goalState = mutableStateOf(
         GoalState()
     )
+    private val _goalTitle = mutableStateOf("")
+    val goalTitle: State<String> = _goalTitle
     private val dayProgressFlow = MutableStateFlow(emptyList<DayProgress>())
     val dayProgress: StateFlow<List<DayProgress>> = dayProgressFlow
 
@@ -140,7 +143,10 @@ class SessionScreenViewModel
                     goalRepository.getGoal(goalId).collect { goal ->
                         // Update manager's goalState (use correct backing property name)
                         countdownTimerManager._goalState.value = countdownTimerManager._goalState.value.copy(goal = goal)
-                        if (goal != null) countdownTimerManager.dayProgressFlow.value = goal.progress
+                        if (goal != null) {
+                            _goalTitle.value = goal.title
+                            countdownTimerManager.dayProgressFlow.value = goal.progress
+                        }
                     }
                 }
             }

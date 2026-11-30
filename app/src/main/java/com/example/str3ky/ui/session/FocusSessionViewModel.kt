@@ -6,11 +6,13 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import com.example.str3ky.data.CountdownTimerManager
 import com.example.str3ky.millisecondsToMinutes
 import com.example.str3ky.repository.GoalRepositoryImpl
 import com.example.str3ky.computeSessionsAndBreaksForTotalMinutes
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 
@@ -25,6 +27,8 @@ class FocusSessionViewModel @Inject constructor(
 
     private val _goalId = mutableIntStateOf(-1)
     val goalId: State<Int> = _goalId
+    private val _goalTitle = mutableStateOf("")
+    val goalTitle: State<String> = _goalTitle
     var timerValue = mutableStateOf(30)
         private set
 
@@ -45,11 +49,18 @@ class FocusSessionViewModel @Inject constructor(
             if (goalId != -1) {
                 currentGoalId = goalId
                 _goalId.intValue = goalId
+                viewModelScope.launch {
+                    goalRepository.getGoal(goalId).collect { goal ->
+                        if (goal != null) {
+                            _goalTitle.value = goal.title
+                        }
+                    }
+                }
             }
         }
         savedStateHandle.get<Long>("focusTime")?.let { focusTime ->
             if (focusTime != 0L) {
-                timerValue.value = millisecondsToMinutes(focusTime)
+                timerValue.value = millisecondsToMinutes(focusTime).coerceIn(10, 240)
             }
         }
         savedStateHandle.get<Long>("progressDate")?.let { date ->
@@ -65,6 +76,15 @@ class FocusSessionViewModel @Inject constructor(
 
         // Log initial computed values to help debug mapping issues
         Log.d("FocusSessionVM", "init: timerValue=${timerValue.value}, sessions=${numSessions.intValue}, breaks=${numBreaks.intValue}, sessionDuration=${sessionDuration.value}")
+    }
+
+    fun setTimerMinutes(minutes: Int) {
+        timerValue.value = minutes.coerceIn(10, 240)
+        if (timerValue.value < 30 && skipBreak.value) {
+            skipBreak.value = false
+        }
+        updateSessionsAndBreaks()
+        sessionDurationCalculation()
     }
 
     // Function to increase timer
