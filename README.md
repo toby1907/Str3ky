@@ -28,9 +28,9 @@ A  productivity and time management app designed to help users build positive ha
 
 ## Screenshots
 <!-- SCREENSHOTS_START -->
-| Home | Daily Progress | Focus Setup | Focus Session | Completion | Achievements |
-|:---:|:---:|:---:|:---:|:---:|:---:|
-| ![Home Screen](./screenshots/home2.1.jpg) | ![Daily Progress](./screenshots/progress.jpg) | ![Focus Setup](./screenshots/setting.jpg) | ![Focus Session](./screenshots/focus_session.jpg) | ![Completion Screen](./screenshots/completion_screen.jpg) | ![Achievements Screen](./screenshots/congratulation_screen.jpg) |
+| Home | Add Challenge | Daily Progress | Focus Setup | Focus Session | Completion | Achievements |
+|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
+| ![Home Screen](./screenshots/home.jpg) | ![Add Challenge](./screenshots/add_challenge.jpg) | ![Daily Progress](./screenshots/progress.jpg) | ![Focus Setup](./screenshots/setting.jpg) | ![Focus Session](./screenshots/focus_session.jpg) | ![Completion Screen](./screenshots/completion_screen.jpg) | ![Achievements](./screenshots/achievements.jpg) |
 <!-- SCREENSHOTS_END -->
 
 ## Setup Instructions
