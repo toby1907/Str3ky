@@ -28,9 +28,21 @@ A  productivity and time management app designed to help users build positive ha
 
 ## Screenshots
 <!-- SCREENSHOTS_START -->
-| Home | Add Challenge | Daily Progress | Focus Setup | Focus Session | Completion | Achievements |
-|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
-| ![Home Screen](./screenshots/home.jpg) | ![Add Challenge](./screenshots/add_challenge.jpg) | ![Daily Progress](./screenshots/progress.jpg) | ![Focus Setup](./screenshots/setting.jpg) | ![Focus Session](./screenshots/focus_session.jpg) | ![Completion Screen](./screenshots/completion_screen.jpg) | ![Achievements](./screenshots/achievements.jpg) |
+<table align="center">
+  <tr>
+    <td align="center" width="210"><b>Home</b><br /><img src="./screenshots/home.jpg" alt="Home Screen" width="200" /></td>
+    <td align="center" width="210"><b>Add Challenge</b><br /><img src="./screenshots/add_challenge.jpg" alt="Add Challenge Sheet" width="200" /></td>
+    <td align="center" width="210"><b>Daily Progress</b><br /><img src="./screenshots/progress.jpg" alt="Daily Progress Screen" width="200" /></td>
+    <td align="center" width="210"><b>Focus Setup</b><br /><img src="./screenshots/setting.jpg" alt="Focus Setup Screen" width="200" /></td>
+  </tr>
+</table>
+<table align="center">
+  <tr>
+    <td align="center" width="210"><b>Focus Session</b><br /><img src="./screenshots/focus_session.jpg" alt="Focus Session Screen" width="200" /></td>
+    <td align="center" width="210"><b>Completion</b><br /><img src="./screenshots/completion_screen.jpg" alt="Completion Screen" width="200" /></td>
+    <td align="center" width="210"><b>Achievements</b><br /><img src="./screenshots/achievements.jpg" alt="Achievements Screen" width="200" /></td>
+  </tr>
+</table>
 <!-- SCREENSHOTS_END -->
 
 ## Setup Instructions
