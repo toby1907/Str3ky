@@ -269,7 +269,8 @@ class MainActivity : ComponentActivity() {
                     if (isInPip) {
                         val timeLeft by countdownTimerManager.timeLeftInMillisFlow.collectAsState()
                         val target by countdownTimerManager.currentTimeTargetInMillisFlow.collectAsState()
-                        val goalTitle = countdownTimerManager._goalState.value.goal?.title.orEmpty()
+                        val goalState by countdownTimerManager._goalState.collectAsState()
+                        val goalTitle = goalState.goal?.title.orEmpty()
                         PiPMiniPlayer(
                             timeLeftMillis = timeLeft,
                             targetMillis = target,

@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Privacy Policy — Str3ky</title>
+  <style>
+    :root {
+      --bg: #15130B;
+      --surface: #211F16;
+      --primary: #D9C76F;
+      --primary-soft: rgba(217, 199, 111, 0.14);
+      --border: rgba(217, 199, 111, 0.24);
+      --text: #F2ECE0;
+      --muted: #B6AE9A;
+      --code-bg: #17150E;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: radial-gradient(circle at top center, rgba(217, 199, 111, 0.10), transparent 55%), var(--bg);
+      color: var(--text);
+      line-height: 1.65;
+      padding: 32px 16px 64px;
+    }
+    .container {
+      max-width: 760px;
+      margin: 0 auto;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      padding: 36px 32px;
+      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.35);
+    }
+    .badge {
+      display: inline-block;
+      background: var(--primary-soft);
+      color: var(--primary);
+      border: 1px solid rgba(217, 199, 111, 0.35);
+      font-weight: 600;
+      font-size: 0.85rem;
+      padding: 4px 12px;
+      border-radius: 999px;
+      margin-bottom: 12px;
+    }
+    h1 {
+      margin: 0 0 8px;
+      font-size: 2rem;
+      color: var(--primary);
+    }
+    .updated {
+      margin: 0 0 28px;
+      color: var(--muted);
+      font-size: 0.92rem;
+    }
+    h2 {
+      margin: 28px 0 10px;
+      font-size: 1.2rem;
+      color: var(--primary);
+    }
+    p, li { color: var(--text); }
+    ul { padding-left: 20px; }
+    li { margin-bottom: 8px; }
+    code {
+      background: var(--code-bg);
+      color: #F3E49D;
+      padding: 2px 6px;
+      border-radius: 6px;
+      font-size: 0.9em;
+    }
+    a {
+      color: var(--primary);
+      text-decoration: underline;
+    }
+    .highlight {
+      background: var(--primary-soft);
+      border-left: 4px solid var(--primary);
+      padding: 14px 18px;
+      border-radius: 12px;
+      margin: 20px 0;
+    }
+    footer {
+      margin-top: 36px;
+      padding-top: 18px;
+      border-top: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
+  </style>
+</head>
+<body>
+  <main class="container">
+    <span class="badge">Str3ky · com.toby1907.str3ky</span>
+    <h1>Privacy Policy</h1>
+    <p class="updated">Effective Date: December 10, 2026</p>
+
+    <div class="highlight">
+      <strong>Privacy First:</strong> Str3ky is an offline-first focus timer and habit streak tracker.
+      All of your challenges, daily progress, focus history, streaks, reminder schedules, and unlocked
+      achievements are stored <strong>locally on your device</strong>. We do not operate servers that
+      collect, read, sell, or share your personal data.
+    </div>
+
+    <h2>1. Information We Collect</h2>
+    <p>
+      Str3ky does <strong>not</strong> require an account and does <strong>not</strong> collect,
+      transmit, or store your challenges, focus sessions, streaks, or personal information on
+      external servers.
+    </p>
+
+    <h2>2. Device Permissions &amp; How They Are Used</h2>
+    <p>Str3ky requests only the permissions required to run your focus timer and optional reminders strictly on-device:</p>
+    <ul>
+      <li><strong>Notifications (<code>POST_NOTIFICATIONS</code>):</strong> Used to display live focus timer controls (Pause, Resume, Stop), session completion alerts, trophy unlock notifications, and daily challenge reminders you configure.</li>
+      <li><strong>Alarms &amp; Reminders (<code>SCHEDULE_EXACT_ALARM</code>, <code>RECEIVE_BOOT_COMPLETED</code>):</strong> Optional permissions used solely to deliver your daily challenge reminders at the exact time you choose and to restore scheduled reminders after a device reboot. If exact alarm permission is not granted, Str3ky gracefully falls back to approximate reminders.</li>
+      <li><strong>Foreground Service (<code>FOREGROUND_SERVICE</code>, <code>FOREGROUND_SERVICE_SPECIAL_USE</code>):</strong> Used only while you are actively running a user-initiated focus session so the countdown timer and notification controls remain accurate in the background or Picture-in-Picture mode, and stops automatically when the session finishes or is stopped.</li>
+      <li><strong>Vibration (<code>VIBRATE</code>):</strong> Used for brief haptic feedback when a focus session finishes.</li>
+      <li><strong>No Media, Camera, Contacts, or Location Access:</strong> Str3ky does <strong>not</strong> request access to your photos, videos, camera, microphone, contacts, or location.</li>
+    </ul>
+
+    <h2>3. Data Storage &amp; Backups</h2>
+    <ul>
+      <li><strong>On-Device Storage:</strong> All challenges, daily progress logs, streaks, achievements, and preferences are stored locally using Android's Room database and Jetpack DataStore.</li>
+      <li><strong>Android Device Backup:</strong> Standard Android backup rules exclude transient timer state while allowing Android Auto Backup (if enabled in your device settings) to back up your challenges and achievements encrypted to your personal Google account. You can disable this anytime in Android Settings.</li>
+    </ul>
+
+    <h2>4. Third-Party Services &amp; Analytics</h2>
+    <p>
+      Str3ky contains <strong>no advertisements</strong>, <strong>no third-party tracking SDKs</strong>,
+      and <strong>no analytics telemetry</strong>.
+    </p>
+
+    <h2>5. Children's Privacy</h2>
+    <p>
+      Because Str3ky does not collect personal information from any user, we do not knowingly collect
+      personal information from children under 13 (or the applicable age in your jurisdiction).
+    </p>
+
+    <h2>6. Deleting Your Data</h2>
+    <p>
+      You have complete control over your data. You can delete individual challenges inside the app
+      at any time, or permanently erase all local data by clearing app storage or uninstalling Str3ky.
+    </p>
+
+    <h2>7. Changes to This Policy</h2>
+    <p>
+      If we update this Privacy Policy in a future release, we will post the revised version at this URL
+      with an updated effective date.
+    </p>
+
+    <h2>8. Contact</h2>
+    <p>
+      If you have questions about this Privacy Policy or Str3ky, please reach out via the developer
+      contact email listed on Str3ky's Google Play Store page or open an issue on the
+      <a href="https://github.com/toby1907/Str3ky">project repository</a>.
+    </p>
+
+    <footer>
+      &copy; 2026 Str3ky (com.toby1907.str3ky). All rights reserved.
+    </footer>
+  </main>
+</body>
+</html>
