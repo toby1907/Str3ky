@@ -59,7 +59,7 @@ Initial release of Str3ky!
   - If Play Console still flags an older draft APK/AAB on Internal/Closed Testing that previously included photo/video permissions, upload a fresh signed `app-release.aab` built from `master` with an incremented `versionCode` to every active/draft track (Internal, Closed, Production) to supersede the old artifact.
 
 ### Foreground Service Permissions (`FOREGROUND_SERVICE_SPECIAL_USE`)
-- **Service**: `com.example.str3ky.core.notification.TimerService`
+- **Service**: `com.toby1907.str3ky.core.notification.TimerService`
 - **Declaration / Justification**:
   > Str3ky uses a user-initiated `specialUse` foreground service (`TimerService`) exclusively while the user actively runs a focus session countdown timer. The service keeps the timer accurate while the user switches apps or locks the screen, posts a persistent notification with live remaining time and Pause/Resume/Stop actions, and stops automatically (`STOP_FOREGROUND_REMOVE` + `stopSelf()`) as soon as the session completes or is stopped by the user.
 - **Required Video Demo**: Record a short (15–30s) screen recording showing:

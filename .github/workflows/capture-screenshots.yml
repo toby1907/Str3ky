@@ -64,7 +64,7 @@ jobs:
             adb shell mkdir -p /data/local/tmp/str3ky-screenshots
 
             # Run only the screenshot capture instrumentation test (single line required by android-emulator-runner)
-            bash ./gradlew connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.example.str3ky.screenshots.CaptureAppScreenshotsTest --no-daemon
+            bash ./gradlew connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.toby1907.str3ky.screenshots.CaptureAppScreenshotsTest --no-daemon
 
             # Pull captured lossless PNGs from emulator /data/local/tmp
             rm -rf captured-screenshots
