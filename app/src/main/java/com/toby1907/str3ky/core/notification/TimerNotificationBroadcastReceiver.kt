@@ -21,12 +21,11 @@ class TimerNotificationBroadcastReceiver : BroadcastReceiver() {
         android.util.Log.d("TimerNotifBR", "onReceive: timerRunning=$timerRunning focusCompleted=$focusCompleted breakCompleted=$breakCompleted")
 
         if (timerRunning) {
-            // Pause action pressed: pause the timer. TimerService will update/remove notifications accordingly.
+            // Pause action pressed: pause the timer. TimerService will update the notification accordingly.
             pomodoroTimerManager.pauseCountdown()
         } else {
-            // Resume action pressed
-            // Provide a no-op openAndPopUp lambda since BroadcastReceiver cannot show UI directly.
-            pomodoroTimerManager.resumeCountdown { _, _ -> }
+            // Resume action pressed: preserve existing navigation callback on CountdownTimerManager.
+            pomodoroTimerManager.resumeCountdown(startService = true)
         }
     }
 }

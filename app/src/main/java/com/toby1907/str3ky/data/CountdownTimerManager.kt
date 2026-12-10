@@ -1,6 +1,8 @@
 package com.toby1907.str3ky.data
 
 import android.os.CountDownTimer
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
 import androidx.compose.runtime.mutableStateOf
 import com.toby1907.str3ky.core.notification.TimerServiceAdapter
@@ -72,6 +74,10 @@ class CountdownTimerManager @Inject constructor(
 
 
     private var countDownTimer: CountDownTimer? = null
+    private var cancelActiveTimer: (() -> Unit)? = null
+
+    @androidx.annotation.VisibleForTesting
+    internal var countDownStarter: ((Long, (Long) -> Unit, () -> Unit) -> () -> Unit)? = null
 
     // Properties
     val _sessionTotalDurationMillis = MutableStateFlow(0L)
@@ -213,70 +219,85 @@ class CountdownTimerManager @Inject constructor(
             return
         }
 
-        // Cancel any existing timer to avoid overlapping timers
-        countDownTimer?.cancel()
-        countDownTimer = null
-
-        // Ensure remainingTimeMillis is initialized
+        // Ensure remainingTimeMillis & in-progress state are updated immediately
         remainingTimeMillis = countDownTimeMillis
-
-        countDownTimer = object : CountDownTimer(countDownTimeMillis, 1000) {
-
-            override fun onTick(millisUntilFinished: Long) {
-                timeLeftInMillisFlow.value = millisUntilFinished
-                // keep the remaining time updated so resume uses a fresh value
-                remainingTimeMillis = millisUntilFinished
-
-            }
-
-            override fun onFinish() {
-                // DEBUG: log finish and current phase
-                Log.d("CountdownTimerManager", "onFinish - currentPhase=${currentphase.value} timeTarget=${currentTimeTargetInMillisFlow.value}")
-
-                // Increment the appropriate completed counter based on which phase finished
-                when (currentphase.value) {
-                    Phase.FOCUS_SESSION -> {
-                        focusSetFlow.value = focusSetFlow.value + 1
-                        Log.d("CountdownTimerManager", "Focus session completed. focusSet=${focusSetFlow.value}")
-
-                        // Per-session hour accumulation delegated to helper (testable)
-                        try {
-                            val sessionHours = minutesToHours(sessionDuration.value.toLong())
-                            accumulateSessionHours(sessionHours)
-                        } catch (e: Exception) {
-                            Log.w("CountdownTimerManager", "Failed to accumulate session hours: ${e.message}")
-                        }
-                    }
-
-                    Phase.BREAK -> {
-                        breakSetFlow.value = breakSetFlow.value + 1
-                        Log.d("CountdownTimerManager", "Break completed. breakSet=${breakSetFlow.value}")
-                    }
-
-                    else -> {
-                        // no-op for COMPLETED
-                        Log.d("CountdownTimerManager", "onFinish - phase was COMPLETED (no increment)")
-                    }
-                }
-
-                // Cancel only the underlying CountDownTimer and mark not-in-progress, but keep
-                // TimerService alive so completion handling can post the final notification.
-                cancelCountdown(stopService = false)
-
-                // Only attempt to start the next phase if we are not already in COMPLETED
-                if (currentphase.value != Phase.COMPLETED) {
-                    popUpLambda?.let { startNextPhase(it) }
-                } else {
-                    Log.d("CountdownTimerManager", "onFinish - current phase is COMPLETED, skipping startNextPhase")
-                }
-
-
-                // Timer finished (e.g., perform some action)
-                // You can emit this event using LiveData if needed
-            }
-        }.start()
         isSessionInProgressFlow.value = true
 
+        val onTickCallback: (Long) -> Unit = { millisUntilFinished ->
+            timeLeftInMillisFlow.value = millisUntilFinished
+            // keep the remaining time updated so resume uses a fresh value
+            remainingTimeMillis = millisUntilFinished
+        }
+        val onFinishCallback: () -> Unit = {
+            // DEBUG: log finish and current phase
+            Log.d("CountdownTimerManager", "onFinish - currentPhase=${currentphase.value} timeTarget=${currentTimeTargetInMillisFlow.value}")
+
+            // Increment the appropriate completed counter based on which phase finished
+            when (currentphase.value) {
+                Phase.FOCUS_SESSION -> {
+                    focusSetFlow.value = focusSetFlow.value + 1
+                    Log.d("CountdownTimerManager", "Focus session completed. focusSet=${focusSetFlow.value}")
+
+                    // Per-session hour accumulation delegated to helper (testable)
+                    try {
+                        val sessionHours = minutesToHours(sessionDuration.value.toLong())
+                        accumulateSessionHours(sessionHours)
+                    } catch (e: Exception) {
+                        Log.w("CountdownTimerManager", "Failed to accumulate session hours: ${e.message}")
+                    }
+                }
+
+                Phase.BREAK -> {
+                    breakSetFlow.value = breakSetFlow.value + 1
+                    Log.d("CountdownTimerManager", "Break completed. breakSet=${breakSetFlow.value}")
+                }
+
+                else -> {
+                    // no-op for COMPLETED
+                    Log.d("CountdownTimerManager", "onFinish - phase was COMPLETED (no increment)")
+                }
+            }
+
+            // Cancel only the underlying CountDownTimer and mark not-in-progress, but keep
+            // TimerService alive so completion handling can post the final notification.
+            cancelCountdown(stopService = false)
+
+            // Only attempt to start the next phase if we are not already in COMPLETED
+            if (currentphase.value != Phase.COMPLETED) {
+                popUpLambda?.let { startNextPhase(it) }
+            } else {
+                Log.d("CountdownTimerManager", "onFinish - current phase is COMPLETED, skipping startNextPhase")
+            }
+        }
+
+        val customStarter = countDownStarter
+        if (customStarter != null) {
+            cancelActiveTimer?.invoke()
+            cancelActiveTimer = customStarter(countDownTimeMillis, onTickCallback, onFinishCallback)
+            return
+        }
+
+        val startTimerBlock = {
+            // Cancel any existing timer to avoid overlapping timers
+            cancelActiveTimer?.invoke()
+            cancelActiveTimer = null
+            countDownTimer?.cancel()
+            countDownTimer = null
+
+            val timer = object : CountDownTimer(countDownTimeMillis, 1000) {
+                override fun onTick(millisUntilFinished: Long) = onTickCallback(millisUntilFinished)
+                override fun onFinish() = onFinishCallback()
+            }.start()
+            countDownTimer = timer
+            cancelActiveTimer = { timer.cancel() }
+        }
+
+        val mainLooper = try { Looper.getMainLooper() } catch (_: Throwable) { null }
+        if (mainLooper != null && Looper.myLooper() != mainLooper) {
+            Handler(mainLooper).post { startTimerBlock() }
+        } else {
+            startTimerBlock()
+        }
     }
 
     fun startSession(openAndPopUp: (String, String) -> Unit) {
@@ -412,21 +433,43 @@ class CountdownTimerManager @Inject constructor(
     fun pauseCountdown() {
         _timerState.value = TimerState.Paused
         remainingTimeMillis = timeLeftInMillisFlow.value
+        cancelActiveTimer?.invoke()
+        cancelActiveTimer = null
         countDownTimer?.cancel()
+        countDownTimer = null
         isSessionInProgressFlow.value = false
     }
 
     fun resumeCountdown(openAndPopUp: (String, String) -> Unit) {
+        resumeCountdownInternal(openAndPopUp = openAndPopUp, startService = true)
+    }
+
+    fun resumeCountdown(startService: Boolean = true) {
+        resumeCountdownInternal(openAndPopUp = null, startService = startService)
+    }
+
+    private fun resumeCountdownInternal(
+        openAndPopUp: ((String, String) -> Unit)?,
+        startService: Boolean
+    ) {
         // Use the freshest available remaining time: prefer remainingTimeMillis (set on pause / ticks),
         // otherwise fallback to flow's current value
         val toStart = if (remainingTimeMillis > 0L) remainingTimeMillis else timeLeftInMillisFlow.value
         if (toStart <= 0L) return
         _timerState.value = TimerState.Running
-        popUpLambda = openAndPopUp
-        // ensure service is running when resuming
-        timerServiceAdapter.startTimerService()
+        if (openAndPopUp != null) {
+            popUpLambda = openAndPopUp
+        }
         remainingTimeMillis = toStart
+        // Start countdown first so any background FGS start restriction cannot block resuming the timer
         startCountDown(toStart)
+        if (startService) {
+            try {
+                timerServiceAdapter.startTimerService()
+            } catch (e: Exception) {
+                Log.w("CountdownTimerManager", "Failed to start TimerService on resume: ${e.message}")
+            }
+        }
     }
 
     // Removed duplicate parameterless resumeCountdown() overload to avoid ambiguity/conflicts
@@ -435,6 +478,8 @@ class CountdownTimerManager @Inject constructor(
         if (stopService) {
             timerServiceAdapter.stopTimerService()
         }
+        cancelActiveTimer?.invoke()
+        cancelActiveTimer = null
         countDownTimer?.cancel()
         countDownTimer = null
         isSessionInProgressFlow.value = false
@@ -443,7 +488,10 @@ class CountdownTimerManager @Inject constructor(
 
     fun resetCountdown() {
         timerServiceAdapter.stopTimerService()
+        cancelActiveTimer?.invoke()
+        cancelActiveTimer = null
         countDownTimer?.cancel()
+        countDownTimer = null
         timeLeftInMillisFlow.value = _sessionTotalDurationMillis.value
         focusSetFlow.value = 0
         breakSetFlow.value = 0
