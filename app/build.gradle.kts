@@ -27,7 +27,7 @@ val hasReleaseSigning = !releaseStoreFilePath.isNullOrBlank() &&
     !releaseKeyPassword.isNullOrBlank()
 
 android {
-    namespace = "com.example.str3ky"
+    namespace = "com.toby1907.str3ky"
     compileSdk = 36
 
     defaultConfig {

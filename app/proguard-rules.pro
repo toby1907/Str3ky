@@ -11,16 +11,16 @@
 -keepattributes InnerClasses
 
 # Keep Room entities & Gson-serialized data models/enums so R8 does not rename JSON fields
--keep class com.example.str3ky.data.Goal { *; }
--keep class com.example.str3ky.data.User { *; }
--keep class com.example.str3ky.data.DayProgress { *; }
--keep class com.example.str3ky.data.Achievement { *; }
--keep class com.example.str3ky.data.Duration { *; }
--keep class com.example.str3ky.data.OccurrenceSelection { *; }
--keep enum com.example.str3ky.data.Occurrence { *; }
--keep enum com.example.str3ky.data.DayOfWeek { *; }
--keep enum com.example.str3ky.ui.components.IconKey { *; }
--keep enum com.example.str3ky.data.CountdownTimerManager$Phase { *; }
+-keep class com.toby1907.str3ky.data.Goal { *; }
+-keep class com.toby1907.str3ky.data.User { *; }
+-keep class com.toby1907.str3ky.data.DayProgress { *; }
+-keep class com.toby1907.str3ky.data.Achievement { *; }
+-keep class com.toby1907.str3ky.data.Duration { *; }
+-keep class com.toby1907.str3ky.data.OccurrenceSelection { *; }
+-keep enum com.toby1907.str3ky.data.Occurrence { *; }
+-keep enum com.toby1907.str3ky.data.DayOfWeek { *; }
+-keep enum com.toby1907.str3ky.ui.components.IconKey { *; }
+-keep enum com.toby1907.str3ky.data.CountdownTimerManager$Phase { *; }
 
 # Keep Gson TypeToken subclasses
 -keep class com.google.gson.reflect.TypeToken { *; }
