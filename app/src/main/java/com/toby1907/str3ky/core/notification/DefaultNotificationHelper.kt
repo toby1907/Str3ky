@@ -1,6 +1,7 @@
 package com.toby1907.str3ky.core.notification
 
 import android.Manifest
+import android.app.Notification
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
@@ -14,7 +15,6 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.net.toUri
 import com.toby1907.str3ky.MainActivity
 import com.toby1907.str3ky.R
-import com.toby1907.str3ky.core.notification.TimerService.Companion.EXTRA_GOAL_ID
 import com.toby1907.str3ky.data.Achievement
 import com.toby1907.str3ky.data.CountdownTimerManager
 import com.toby1907.str3ky.formatMillisecondsToTimeString
@@ -77,7 +77,7 @@ class DefaultNotificationHelper @Inject constructor(
         )
     }
 
-    fun updateTimerServiceNotificationRich(
+    fun buildTimerServiceNotificationRich(
         currentPhase: CountdownTimerManager.Phase,
         timeLeftInMillis: Long,
         targetTimeInMillis: Long,
@@ -89,8 +89,7 @@ class DefaultNotificationHelper @Inject constructor(
         progressDate: Long,
         focusCompleted: Int,
         breakCompleted: Int
-    ) {
-        Log.d(TAG, "updateTimerServiceNotification: phase=$currentPhase timeLeft=$timeLeftInMillis goalId=$goalId totalSessions=$totalSessions focusCompleted=$focusCompleted breakCompleted=$breakCompleted")
+    ): Notification {
         val openTimerPendingIntent = buildSessionPendingIntent(
             goalId = goalId,
             totalSessions = totalSessions,
@@ -98,14 +97,7 @@ class DefaultNotificationHelper @Inject constructor(
             progressDate = progressDate
         )
 
-        val pauseActionIntent = getTimerNotificationActionIntent(
-            currentPhase = currentPhase,
-            timeLeftInMillis = timeLeftInMillis,
-            timerRunning = timerRunning,
-            focusCompleted = focusCompleted,
-            breakCompleted = breakCompleted,
-            goalId = goalId
-        )
+        val pauseActionIntent = getPauseServicePendingIntent()
         val stopActionIntent = getStopServicePendingIntent()
 
         val safeTotalSessions = totalSessions.coerceAtLeast(1)
@@ -160,6 +152,37 @@ class DefaultNotificationHelper @Inject constructor(
             builder.setProgress(maxSeconds, elapsedSeconds, false)
         }
 
+        return builder.build()
+    }
+
+    fun updateTimerServiceNotificationRich(
+        currentPhase: CountdownTimerManager.Phase,
+        timeLeftInMillis: Long,
+        targetTimeInMillis: Long,
+        timerRunning: Boolean,
+        goalId: Int,
+        goalTitle: String?,
+        totalSessions: Int,
+        sessionDuration: Int,
+        progressDate: Long,
+        focusCompleted: Int,
+        breakCompleted: Int
+    ) {
+        Log.d(TAG, "updateTimerServiceNotification: phase=$currentPhase timeLeft=$timeLeftInMillis goalId=$goalId totalSessions=$totalSessions focusCompleted=$focusCompleted breakCompleted=$breakCompleted")
+        val notification = buildTimerServiceNotificationRich(
+            currentPhase = currentPhase,
+            timeLeftInMillis = timeLeftInMillis,
+            targetTimeInMillis = targetTimeInMillis,
+            timerRunning = timerRunning,
+            goalId = goalId,
+            goalTitle = goalTitle,
+            totalSessions = totalSessions,
+            sessionDuration = sessionDuration,
+            progressDate = progressDate,
+            focusCompleted = focusCompleted,
+            breakCompleted = breakCompleted
+        )
+
         if (ActivityCompat.checkSelfPermission(
                 applicationContext,
                 Manifest.permission.POST_NOTIFICATIONS
@@ -168,7 +191,19 @@ class DefaultNotificationHelper @Inject constructor(
             return
         }
         Log.d(TAG, "posting service notification id=$TIMER_SERVICE_NOTIFICATION_ID")
-        notificationManager.notify(TIMER_SERVICE_NOTIFICATION_ID, builder.build())
+        notificationManager.notify(TIMER_SERVICE_NOTIFICATION_ID, notification)
+    }
+
+    fun postTimerServiceNotification(notification: Notification) {
+        if (ActivityCompat.checkSelfPermission(
+                applicationContext,
+                Manifest.permission.POST_NOTIFICATIONS
+            ) != PackageManager.PERMISSION_GRANTED
+        ) {
+            return
+        }
+        notificationManager.cancel(RESUME_TIMER_NOTIFICATION_ID)
+        notificationManager.notify(TIMER_SERVICE_NOTIFICATION_ID, notification)
     }
 
     override fun showResumeTimerNotification(
@@ -192,7 +227,7 @@ class DefaultNotificationHelper @Inject constructor(
         )
     }
 
-    fun showResumeTimerNotificationRich(
+    fun buildResumeTimerNotificationRich(
         currentPhase: CountdownTimerManager.Phase,
         timeLeftInMillis: Long,
         targetTimeInMillis: Long,
@@ -203,18 +238,8 @@ class DefaultNotificationHelper @Inject constructor(
         focusCompleted: Int,
         breakCompleted: Int,
         totalSessions: Int,
-    ) {
-        // Do not show resume when completed
-        if (currentPhase == CountdownTimerManager.Phase.COMPLETED) return
-
-        val actionIntent = getTimerNotificationActionIntent(
-            currentPhase = currentPhase,
-            timeLeftInMillis = timeLeftInMillis,
-            timerRunning = false,
-            focusCompleted = focusCompleted,
-            breakCompleted = breakCompleted,
-            goalId = goalId
-        )
+    ): Notification {
+        val resumeActionIntent = getResumeServicePendingIntent()
         val stopActionIntent = getStopServicePendingIntent()
         val openPendingIntent = if (goalId != -1) {
             buildSessionPendingIntent(goalId, totalSessions, sessionDuration, progressDate)
@@ -248,7 +273,7 @@ class DefaultNotificationHelper @Inject constructor(
         val formattedLeft = formatMillisecondsToTimeString(timeLeftInMillis.coerceAtLeast(0L))
 
         val builder = getBaseTimerServiceNotification()
-            .setOngoing(false)
+            .setOngoing(true)
             .setAutoCancel(false)
             .setSubText(applicationContext.getString(R.string.paused))
             .setContentIntent(openPendingIntent)
@@ -257,7 +282,7 @@ class DefaultNotificationHelper @Inject constructor(
             .addAction(
                 R.drawable.play_arrow_fill1_wght400_grad0_opsz24,
                 applicationContext.getString(R.string.resume),
-                actionIntent
+                resumeActionIntent
             )
             .addAction(
                 android.R.drawable.ic_menu_close_clear_cancel,
@@ -271,6 +296,37 @@ class DefaultNotificationHelper @Inject constructor(
             builder.setProgress(maxSeconds, elapsedSeconds, false)
         }
 
+        return builder.build()
+    }
+
+    fun showResumeTimerNotificationRich(
+        currentPhase: CountdownTimerManager.Phase,
+        timeLeftInMillis: Long,
+        targetTimeInMillis: Long,
+        goalId: Int,
+        goalTitle: String?,
+        sessionDuration: Int,
+        progressDate: Long,
+        focusCompleted: Int,
+        breakCompleted: Int,
+        totalSessions: Int,
+    ) {
+        // Do not show resume when completed
+        if (currentPhase == CountdownTimerManager.Phase.COMPLETED) return
+
+        val notification = buildResumeTimerNotificationRich(
+            currentPhase = currentPhase,
+            timeLeftInMillis = timeLeftInMillis,
+            targetTimeInMillis = targetTimeInMillis,
+            goalId = goalId,
+            goalTitle = goalTitle,
+            sessionDuration = sessionDuration,
+            progressDate = progressDate,
+            focusCompleted = focusCompleted,
+            breakCompleted = breakCompleted,
+            totalSessions = totalSessions
+        )
+
         if (ActivityCompat.checkSelfPermission(
                 applicationContext,
                 Manifest.permission.POST_NOTIFICATIONS
@@ -278,8 +334,11 @@ class DefaultNotificationHelper @Inject constructor(
         ) {
             return
         }
-        Log.d(TAG, "posting resume notification id=$RESUME_TIMER_NOTIFICATION_ID")
-        notificationManager.notify(RESUME_TIMER_NOTIFICATION_ID, builder.build())
+        // Update the single foreground service notification in-place so Android never shows a
+        // stuck "Pause" foreground notification alongside a separate "Resume" notification.
+        notificationManager.cancel(RESUME_TIMER_NOTIFICATION_ID)
+        Log.d(TAG, "posting paused/resume notification in-place on id=$TIMER_SERVICE_NOTIFICATION_ID")
+        notificationManager.notify(TIMER_SERVICE_NOTIFICATION_ID, notification)
     }
 
     private fun buildSessionPendingIntent(
@@ -303,6 +362,39 @@ class DefaultNotificationHelper @Inject constructor(
         )
     }
 
+    private fun getPauseServicePendingIntent(): PendingIntent {
+        val pauseIntent = Intent(applicationContext, TimerService::class.java).apply {
+            action = TimerService.ACTION_PAUSE
+        }
+        return PendingIntent.getService(
+            applicationContext,
+            97,
+            pauseIntent,
+            pendingIntentFlags
+        )
+    }
+
+    private fun getResumeServicePendingIntent(): PendingIntent {
+        val resumeIntent = Intent(applicationContext, TimerService::class.java).apply {
+            action = TimerService.ACTION_RESUME
+        }
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            PendingIntent.getForegroundService(
+                applicationContext,
+                98,
+                resumeIntent,
+                pendingIntentFlags
+            )
+        } else {
+            PendingIntent.getService(
+                applicationContext,
+                98,
+                resumeIntent,
+                pendingIntentFlags
+            )
+        }
+    }
+
     private fun getStopServicePendingIntent(): PendingIntent {
         val stopIntent = Intent(applicationContext, TimerService::class.java).apply {
             action = TimerService.ACTION_PIP_STOP
@@ -311,34 +403,6 @@ class DefaultNotificationHelper @Inject constructor(
             applicationContext,
             99,
             stopIntent,
-            pendingIntentFlags
-        )
-    }
-
-    private fun getTimerNotificationActionIntent(
-        currentPhase: CountdownTimerManager.Phase,
-        timeLeftInMillis: Long,
-        timerRunning: Boolean,
-        focusCompleted: Int,
-        breakCompleted: Int,
-        goalId: Int = -1,
-    ): PendingIntent {
-        val broadcastIntent =
-            Intent(applicationContext, TimerNotificationBroadcastReceiver::class.java).apply {
-                putExtra(EXTRA_POMODORO_PHASE, currentPhase)
-                putExtra(EXTRA_TIME_LEFT_IN_MILLIS, timeLeftInMillis)
-                putExtra(EXTRA_TIMER_RUNNING, timerRunning)
-                putExtra(EXTRA_FOCUS_COMPLETED, focusCompleted)
-                putExtra(EXTRA_BREAK_COMPLETED, breakCompleted)
-                putExtra(EXTRA_GOAL_ID, goalId)
-            }
-        val base = (goalId and 0xFFFF)
-        val requestCode = base * 10 + if (timerRunning) 1 else 2
-        Log.d(TAG, "getTimerNotificationActionIntent: phase=$currentPhase timeLeft=$timeLeftInMillis running=$timerRunning focusCompleted=$focusCompleted breakCompleted=$breakCompleted requestCode=$requestCode goalId=$goalId")
-        return PendingIntent.getBroadcast(
-            applicationContext,
-            requestCode,
-            broadcastIntent,
             pendingIntentFlags
         )
     }

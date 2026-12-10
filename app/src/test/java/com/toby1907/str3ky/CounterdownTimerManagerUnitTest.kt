@@ -62,4 +62,57 @@ class CountdownTimerManagerTest {
         assertEquals(5_000L, countdownTimerManager.timeLeftInMillisFlow.value)
         verify(timerServiceManager).stopTimerService()
     }
+
+    @Test
+    fun `pauseCountdown updates state and clears in-progress flag`() = runTest {
+        countdownTimerManager.timeLeftInMillisFlow.value = 12_000L
+        countdownTimerManager.pauseCountdown()
+
+        assertEquals(TimerState.Paused, countdownTimerManager.timerState.value)
+        assertFalse(countdownTimerManager.isSessionInProgress.value)
+    }
+
+    @Test
+    fun `resumeCountdown without callback preserves popUpLambda and can skip service start`() = runTest {
+        var startedDuration = 0L
+        var capturedTick: ((Long) -> Unit)? = null
+        countdownTimerManager.countDownStarter = { duration, onTick, _ ->
+            startedDuration = duration
+            capturedTick = onTick
+            {}
+        }
+        val originalCallback: (String, String) -> Unit = { _, _ -> }
+        countdownTimerManager.popUpLambda = originalCallback
+        countdownTimerManager.timeLeftInMillisFlow.value = 15_000L
+        countdownTimerManager.pauseCountdown()
+
+        countdownTimerManager.resumeCountdown(startService = false)
+
+        assertEquals(TimerState.Running, countdownTimerManager.timerState.value)
+        assertEquals(true, countdownTimerManager.isSessionInProgress.value)
+        assertEquals(15_000L, startedDuration)
+        assertEquals(originalCallback, countdownTimerManager.popUpLambda)
+        capturedTick?.invoke(14_000L)
+        assertEquals(14_000L, countdownTimerManager.timeLeftInMillisFlow.value)
+        verifyNoInteractions(timerServiceManager)
+    }
+
+    @Test
+    fun `resumeCountdown still resumes when startTimerService throws`() = runTest {
+        var startedDuration = 0L
+        countdownTimerManager.countDownStarter = { duration, _, _ ->
+            startedDuration = duration
+            {}
+        }
+        org.mockito.kotlin.whenever(timerServiceManager.startTimerService(false))
+            .thenThrow(RuntimeException("Background FGS blocked"))
+        countdownTimerManager.timeLeftInMillisFlow.value = 20_000L
+        countdownTimerManager.pauseCountdown()
+
+        countdownTimerManager.resumeCountdown(startService = true)
+
+        assertEquals(TimerState.Running, countdownTimerManager.timerState.value)
+        assertEquals(true, countdownTimerManager.isSessionInProgress.value)
+        assertEquals(20_000L, startedDuration)
+    }
 }

@@ -1,5 +1,6 @@
 package com.toby1907.str3ky.core.notification
 
+import android.app.Notification
 import android.app.Service
 import android.content.Intent
 import android.content.pm.ServiceInfo
@@ -7,19 +8,21 @@ import android.os.Build
 import android.os.IBinder
 import android.util.Log
 import androidx.core.app.ServiceCompat
+import com.toby1907.str3ky.data.CombinedData
 import com.toby1907.str3ky.data.CountdownTimerManager
 import com.toby1907.str3ky.data.CountdownTimerManager.Phase
+import com.toby1907.str3ky.data.TimerState
 import com.toby1907.str3ky.di.ApplicationScope
-import com.toby1907.str3ky.millisecondsToMinutes
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import javax.inject.Inject
-import com.toby1907.str3ky.data.TimerState
 
 @AndroidEntryPoint
 class TimerService : Service() {
@@ -38,17 +41,119 @@ class TimerService : Service() {
     lateinit var timerStateCache: com.toby1907.str3ky.data.TimerServiceStateCache
 
     private var timerJob: Job? = null
+    // Tracks whether startForeground() has been invoked for the current service lifecycle.
+    @Volatile
+    private var isForegroundStarted = false
     // When true, the next finished event received will be ignored. Used to avoid handling a stale
     // finished event when the user starts a fresh session immediately after completion.
     @Volatile
     private var suppressNextFinished = false
 
+    private fun foregroundServiceTypeFlag(): Int =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+        } else {
+            0
+        }
+
+    private fun buildCurrentNotificationSnapshot(): Notification {
+        val latestCombined = (countdownTimerManager.combinedFlow as? StateFlow<*>)?.value as? CombinedData
+        val goalId = countdownTimerManager.goalId.value
+        val phase = countdownTimerManager.currentPhase.value
+        val timeLeft = countdownTimerManager.timeLeftInMillisFlow.value
+        val targetMillis = countdownTimerManager.currentTimeTargetInMillisFlow.value
+        val goalTitle = countdownTimerManager._goalState.value.goal?.title
+        val totalSessions = countdownTimerManager.totalFocusSetFlow.value.coerceAtLeast(1)
+        val configuredDuration = countdownTimerManager.sessionDuration.value
+        val progressDate = countdownTimerManager.progressDate.value
+        val focusCompleted = latestCombined?.focusCompleted ?: 0
+        val breakCompleted = latestCombined?.breakCompleted ?: 0
+        val isRunning = (countdownTimerManager.timerState.value == TimerState.Running) && countdownTimerManager.sessionInProgress()
+
+        return when {
+            countdownTimerManager.timerState.value == TimerState.Initial ||
+                countdownTimerManager.timerState.value == TimerState.Finished ||
+                phase == Phase.COMPLETED -> {
+                notificationHelper.getBaseTimerServiceNotification().build()
+            }
+            isRunning -> {
+                notificationHelper.buildTimerServiceNotificationRich(
+                    currentPhase = phase,
+                    timeLeftInMillis = timeLeft,
+                    targetTimeInMillis = targetMillis,
+                    timerRunning = true,
+                    goalId = goalId,
+                    goalTitle = goalTitle,
+                    totalSessions = totalSessions,
+                    sessionDuration = configuredDuration,
+                    progressDate = progressDate,
+                    focusCompleted = focusCompleted,
+                    breakCompleted = breakCompleted
+                )
+            }
+            else -> {
+                notificationHelper.buildResumeTimerNotificationRich(
+                    currentPhase = phase,
+                    timeLeftInMillis = timeLeft,
+                    targetTimeInMillis = targetMillis,
+                    goalId = goalId,
+                    goalTitle = goalTitle,
+                    sessionDuration = configuredDuration,
+                    progressDate = progressDate,
+                    focusCompleted = focusCompleted,
+                    breakCompleted = breakCompleted,
+                    totalSessions = totalSessions
+                )
+            }
+        }
+    }
+
+    private fun promoteOrUpdateForegroundNotification(forceStartForeground: Boolean) {
+        val notification = buildCurrentNotificationSnapshot()
+        if (forceStartForeground || !isForegroundStarted) {
+            ServiceCompat.startForeground(
+                this,
+                TIMER_SERVICE_NOTIFICATION_ID,
+                notification,
+                foregroundServiceTypeFlag()
+            )
+            isForegroundStarted = true
+            notificationHelper.removeResumeTimerNotification()
+        } else {
+            notificationHelper.postTimerServiceNotification(notification)
+        }
+    }
+
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        // Handle PiP action intents quickly before full startup logic
         val action = intent?.action
         if (action != null) {
             Log.d(TAG, "TimerService received action: $action")
             when (action) {
+                ACTION_PAUSE -> {
+                    try {
+                        Log.d(TAG, "Notification action: pausing countdown")
+                        countdownTimerManager.pauseCountdown()
+                    } catch (e: Exception) {
+                        Log.w(TAG, "Failed to handle pause action: ${e.message}")
+                    }
+                    promoteOrUpdateForegroundNotification(forceStartForeground = false)
+                    ensureCollectorsStarted()
+                    return START_NOT_STICKY
+                }
+                ACTION_RESUME -> {
+                    try {
+                        Log.d(TAG, "Notification action: resuming countdown")
+                        // Preserve existing navigation callback and skip redundant startForegroundService
+                        // since we are already inside TimerService and promoting foreground right here.
+                        countdownTimerManager.resumeCountdown(startService = false)
+                    } catch (e: Exception) {
+                        Log.w(TAG, "Failed to handle resume action: ${e.message}")
+                    }
+                    // PendingIntent.getForegroundService requires startForeground() to be satisfied.
+                    promoteOrUpdateForegroundNotification(forceStartForeground = true)
+                    ensureCollectorsStarted()
+                    return START_NOT_STICKY
+                }
                 ACTION_REFRESH_NOTIFICATION -> {
                     // If service is already running and collectors are active, do a quick refresh
                     // and return. If the service is not yet started, fall through so the startup
@@ -77,7 +182,7 @@ class TimerService : Service() {
                                         focusCompleted = timerStates.focusCompleted,
                                         breakCompleted = timerStates.breakCompleted
                                     )
-                                } else {
+                                } else if (countdownTimerManager.timerState.value == TimerState.Paused) {
                                     notificationHelper.showResumeTimerNotificationRich(
                                         currentPhase = timerStates.currentPhase,
                                         timeLeftInMillis = timerStates.timeLeftInMillis,
@@ -107,16 +212,17 @@ class TimerService : Service() {
                             countdownTimerManager.pauseCountdown()
                         } else {
                             Log.d(TAG, "PiP action: resuming countdown")
-                            // resumeCountdown expects an openAndPopUp lambda; provide a no-op
-                            countdownTimerManager.resumeCountdown { _, _ -> }
+                            countdownTimerManager.resumeCountdown(startService = false)
                         }
                     } catch (e: Exception) {
                         Log.w(TAG, "Failed to handle PIP toggle action: ${e.message}")
                     }
+                    promoteOrUpdateForegroundNotification(forceStartForeground = false)
+                    ensureCollectorsStarted()
                     return START_NOT_STICKY
                 }
                 ACTION_PIP_STOP -> {
-                    Log.d(TAG, "PiP action: stop requested")
+                    Log.d(TAG, "PiP/Notification action: stop requested")
                     try {
                         handleStop()
                     } catch (e: Exception) {
@@ -127,25 +233,27 @@ class TimerService : Service() {
             }
         }
 
-        val baseNotification = notificationHelper.getBaseTimerServiceNotification().build()
+        promoteOrUpdateForegroundNotification(forceStartForeground = true)
+        ensureCollectorsStarted(restart = true)
+        handleStart(intent)
 
-        val foregroundServiceType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
-        } else {
-            0
-        }
-        ServiceCompat.startForeground(
-            this,
-            TIMER_SERVICE_NOTIFICATION_ID,
-            baseNotification,
-            foregroundServiceType
-        )
+        return START_NOT_STICKY
+    }
 
+    private fun ensureCollectorsStarted(restart: Boolean = false) {
+        if (!restart && timerJob?.isActive == true) return
         timerJob?.cancel()
         timerJob = serviceScope.launch {
-            // Collector A: observe combined state for running/paused updates
+            // Collector A: observe combined timer data PLUS timerState and session-in-progress
+            // so pause/resume transitions immediately update the notification even when ticks stop.
             launch {
-                countdownTimerManager.combinedFlow.collectLatest { timerStates ->
+                combine(
+                    countdownTimerManager.combinedFlow,
+                    countdownTimerManager.timerState,
+                    countdownTimerManager.isSessionInProgress
+                ) { timerStates, managerTimerState, inProgress ->
+                    Triple(timerStates, managerTimerState, inProgress)
+                }.collectLatest { (timerStates, managerTimerState, inProgress) ->
                     // Persist the latest timer state for restoration after process death
                     timerStateCache.updateTimerState(timerStates)
 
@@ -153,7 +261,6 @@ class TimerService : Service() {
                     // running/resume service notifications — remove them instead. This prevents
                     // races where the service posts a stale running notification just after the
                     // manager transitioned to COMPLETED and posted the completed notification.
-                    val managerTimerState = countdownTimerManager.timerState.value
                     val managerCompletedFlag = try { countdownTimerManager.isCompleted.value } catch (e: Exception) { false }
                     if (managerTimerState == TimerState.Finished || managerCompletedFlag) {
                         Log.d(TAG, "Manager in Finished/Completed state; removing service/resume notifications and skipping update.")
@@ -163,10 +270,10 @@ class TimerService : Service() {
                     }
 
                     // Consider the manager 'running' only when its timerState reports Running
-                    // and the sessionInProgress() flag is true. This reduces races where a
+                    // and the sessionInProgress flag is true. This reduces races where a
                     // very-late combinedFlow emission looks 'running' but the manager has
                     // already transitioned to Finished.
-                    val isRunning = (countdownTimerManager.timerState.value == TimerState.Running) && countdownTimerManager.sessionInProgress()
+                    val isRunning = (managerTimerState == TimerState.Running) && inProgress
 
                     // Additional race guard: if the remaining time is very small (<= 1500ms)
                     // and the manager recently recorded a finished timestamp, skip posting
@@ -174,7 +281,6 @@ class TimerService : Service() {
                     val lastFinished = try { countdownTimerManager.lastFinishedAt.value } catch (e: Exception) { 0L }
                     if (timerStates.timeLeftInMillis <= 1500L && lastFinished != 0L && kotlin.math.abs(System.currentTimeMillis() - lastFinished) < 3000L) {
                         Log.d(TAG, "Skipping service update because timeLeft=${timerStates.timeLeftInMillis} and lastFinished was $lastFinished")
-                        // Remove any running/resume notifications just in case
                         notificationHelper.removeTimerServiceNotification()
                         notificationHelper.removeResumeTimerNotification()
                         return@collectLatest
@@ -198,19 +304,15 @@ class TimerService : Service() {
                             focusCompleted = timerStates.focusCompleted,
                             breakCompleted = timerStates.breakCompleted
                         )
-                        // Clear any stale resume notification
+                        // Clear any stale legacy resume notification
                         notificationHelper.removeResumeTimerNotification()
                     } else {
                         // Do not show resume notification when the timer is in Initial state (e.g., after reset)
-                        val ts = countdownTimerManager.timerState.value
-                        // If the manager is in Initial state, ensure no resume or running notifications are shown.
-                        if (ts == com.toby1907.str3ky.data.TimerState.Initial) {
+                        if (managerTimerState == TimerState.Initial) {
                             notificationHelper.removeTimerServiceNotification()
                             notificationHelper.removeResumeTimerNotification()
                         } else {
-                            // Remove any running notification first to avoid showing a stale running notification
-                            notificationHelper.removeTimerServiceNotification()
-                            // Show resume notification when paused
+                            // Update the active foreground notification in-place to show Paused + Resume
                             notificationHelper.showResumeTimerNotificationRich(
                                 currentPhase = timerStates.currentPhase,
                                 timeLeftInMillis = timerStates.timeLeftInMillis,
@@ -300,15 +402,12 @@ class TimerService : Service() {
                     }
 
                     // Stop the foreground service now that session reached COMPLETED
+                    isForegroundStarted = false
                     ServiceCompat.stopForeground(this@TimerService, ServiceCompat.STOP_FOREGROUND_REMOVE)
                     stopSelf()
                 }
             }
         }
-
-        handleStart(intent)
-
-        return START_NOT_STICKY
     }
 
     private fun handleStart(intent: Intent?) {
@@ -328,15 +427,15 @@ class TimerService : Service() {
             } else {
                 Log.d(TAG, "handleStart: ACTION_SUPPRESS_NEXT_FINISHED ignored - no previous finished timestamp")
             }
-             // Clear any completed notification and cached state proactively
-             try {
-                 timerStateCache.clear()
-             } catch (e: Exception) {
-                 Log.w(TAG, "Failed to clear timer state cache on suppress action: ${e.message}")
-             }
-             notificationHelper.removeTimerCompletedNotification()
-             // still continue to save state if extras are present
-         }
+            // Clear any completed notification and cached state proactively
+            try {
+                timerStateCache.clear()
+            } catch (e: Exception) {
+                Log.w(TAG, "Failed to clear timer state cache on suppress action: ${e.message}")
+            }
+            notificationHelper.removeTimerCompletedNotification()
+            // still continue to save state if extras are present
+        }
 
         val goalId = intent?.getIntExtra(EXTRA_GOAL_ID, countdownTimerManager.goalId.value)
         val totalSessions = intent?.getIntExtra(EXTRA_TOTAL_SESSIONS, 0) ?: 0
@@ -347,8 +446,11 @@ class TimerService : Service() {
 
     private fun handleStop() {
         timerJob?.cancel()
-        countdownTimerManager.cancelCountdown()
+        isForegroundStarted = false
+        countdownTimerManager.resetCountdown()
         timerStateCache.clear()
+        notificationHelper.removeTimerServiceNotification()
+        notificationHelper.removeResumeTimerNotification()
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
@@ -360,8 +462,10 @@ class TimerService : Service() {
 
     override fun onDestroy() {
         super.onDestroy()
+        isForegroundStarted = false
         timerJob?.cancel()
         notificationHelper.removeTimerServiceNotification()
+        notificationHelper.removeResumeTimerNotification()
     }
 
     companion object {
@@ -372,6 +476,8 @@ class TimerService : Service() {
         const val EXTRA_SESSION_DURATION = "extra_session_duration"
         const val EXTRA_PROGRESS_DATE = "extra_progress_date"
 
+        const val ACTION_PAUSE = "com.toby1907.str3ky.action.PAUSE"
+        const val ACTION_RESUME = "com.toby1907.str3ky.action.RESUME"
         const val ACTION_SUPPRESS_NEXT_FINISHED = "com.toby1907.str3ky.action.SUPPRESS_NEXT_FINISHED"
         const val ACTION_PIP_TOGGLE_PLAY_PAUSE = "com.toby1907.str3ky.action.PIP_TOGGLE_PLAY_PAUSE"
         const val ACTION_PIP_STOP = "com.toby1907.str3ky.action.PIP_STOP"
